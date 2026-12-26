@@ -37,7 +37,9 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - File is loaded at match start or when another hero is chosen. A changed file is loaded again with the next Dota data, no restart.
 - Changes in the window are kept in the table until "Save and apply" writes the file. Undo and Redo (Ctrl+Z, Ctrl+Y) also work after saving, until another hero is chosen.
 - `gui.py` only edits the text files. It keeps comments and other lines as they are.
-- A disabled reminder is a row with `//` in front. The window shows it in gray.
+- A disabled reminder is a row with `//` in front and at least 6 `|`, so other comments are not shown. The window shows it in gray.
+- Cells are edited in the table: double click, pencil or Enter opens a field over the cell (`editor`). Bin = delete. Rows can be dragged.
+- Add makes a row without text below the selected one. A row without text is always disabled, it turns on when it gets a text.
 - Mute silences everything at once and is not saved.
 - Closing the window stops the app.
 - Restart Dota after changing the config.
@@ -50,10 +52,11 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 TTS: 1
 
 reminder     | start | end | interval  | reading speed | count | voice |
-beep         | 00:00 | inf | 00:15     |               |       |       |
-"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+[beep]       | 00:00 | inf | 00:15     |               |       |       |
+ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 ```
-- Without quotes = sound: `beep` or `ping`. In quotes = voice only, even if the text has beep or ping.
+- `[beep]` and `[ping]` = sound. All other text is spoken. Quotes around the text of old files are ignored.
+- Rules of the same second play one after another, top row first (`play_all`).
 - Empty start = 00:00, end = inf, interval = once, speed = x1, count = 1.
 - `count`: how many times in a row the text or sound plays each time, 1 to 20.
 - Bad line is skipped, and the app says so.

@@ -19,6 +19,8 @@ BEEP_VOLUME = 0.5  # 0 to 1
 LOST = 15  # seconds without data from Dota until the match counts as over. Dota can be silent for 12 seconds
 LOST_PAUSED = 45  # the same while paused: with an old .cfg Dota sends only every 30 seconds then
 
+HEADER = re.compile(r"reminder\s*\|\s*start\s*\|")  # line with the column names
+
 said = set()
 last_clock = 0
 last_match = "0"
@@ -52,12 +54,13 @@ def read_line(line):
     """Turn one table line into a reminder. ValueError = bad line."""
     cells = [cell.strip() for cell in line.split("|")] + [""] * 7
     text, start, end, interval, speed, count, voice_id = cells[:7]
-    quoted = text[:1] in ['"', "\u201c"]
-    if not quoted and text.lower() not in SOUNDS:
+    text = text.strip('"\u201c\u201d')  # old files have quotes
+    sound = text[1:-1].lower() if text.startswith("[") and text.endswith("]") else ""
+    if "|" not in line or not text or sound and sound not in SOUNDS:
         raise ValueError
     reminder = {
-        "sound": "" if quoted else text.lower(),  # no quotes = sound
-        "text": text.strip('"\u201c\u201d'),
+        "sound": sound,  # [beep] or [ping], empty = speak the text
+        "text": text,
         "start": read_time(start or "00:00"),
         "end": math.inf if end in ["", "inf"] else read_time(end),
         "interval": read_time(interval) if interval else 0,  # 0 = once
@@ -95,10 +98,10 @@ def load_reminders(hero):
     say = f"{path.stem} reminders ready."
     for line in text.splitlines():
         line = line.strip()
-        if not line or line.startswith("//") or re.match(r"reminder\s*\|", line):
+        if not line or line.startswith("//") or HEADER.match(line):
             continue
         try:
-            if line.upper().startswith("TTS:"):
+            if line.upper().startswith("TTS:") and "|" not in line:
                 state["voice"] = read_voice(line[4:].strip())
             else:
                 reminders.append(read_line(line))
@@ -134,7 +137,8 @@ def is_ended(reminder, clock):
 
 
 def run_reminders(clock):
-    """Beep or speak every reminder from the file that is due now."""
+    """Return the reminders of the file that are due now, in the order of the file."""
+    due_now = []
     for reminder in reminders:
         if clock < reminder["start"]:
             continue
@@ -144,12 +148,20 @@ def run_reminders(clock):
         name = tuple(reminder.values())  # stays the same when other rows change
         if due > reminder["end"] or not is_due(name, due, clock):
             continue
+        if not reminder["sound"] or clock - due <= 2:  # late beep is wrong beep
+            due_now.append(reminder)
+    fired.extend(due_now)
+    return due_now
+
+
+def play_all(text, due_now):
+    """Speak the text, then play reminders of the same time one after another, top row first."""
+    if text:
+        speak(text)
+    for reminder in due_now:
         if reminder["sound"]:
-            if clock - due <= 2:  # late beep is wrong beep
-                fired.append(reminder)
-                threading.Thread(target=play, args=(SOUNDS[reminder["sound"]], reminder["count"]), daemon=True).start()
+            play(SOUNDS[reminder["sound"]], reminder["count"])
         else:
-            fired.append(reminder)
             for i in range(reminder["count"]):
                 speak(reminder["text"], reminder["speed"], reminder["voice"])
 
@@ -192,11 +204,8 @@ voice_lock = threading.Lock()
 
 
 def speak(text, speed=1, voice_name=""):
-    """One PowerShell stays open and reads lines aloud. Starting it every time is slow."""
+    """One PowerShell stays open and reads lines aloud. Starting it every time is slow. Returns when the text was spoken."""
     global voice
-    if state["muted"]:
-        return
-    print(text, flush=True)
     command = (
         "Add-Type -AssemblyName System.Speech; "
         "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
@@ -206,18 +215,25 @@ def speak(text, speed=1, voice_name=""):
         "if (-not $name) { $name = $default }; "
         "try { $voice.SelectVoice($name) } "
         "catch { Write-Host 'Voice not found:' $name; $voice.SelectVoice($default) }; "
-        "$voice.Rate = $rate; $voice.Speak($text) }"
+        "$voice.Rate = $rate; $voice.Speak($text); [Console]::WriteLine('done') }"
     )
     # Windows speed is -10 to 10, 10 = 3 times faster
     rate = max(-10, min(10, round(10 * math.log(speed, 3))))
     with voice_lock:
+        if state["muted"]:
+            return
+        print(text, flush=True)
         if voice is None or voice.poll() is not None:
             voice = subprocess.Popen(
-                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, text=True,
+                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
         voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{text}\n")
         voice.stdin.flush()
+        for answer in voice.stdout:  # ends if PowerShell died, the next text starts it again
+            if answer.strip() == "done":
+                break
+            print(answer.strip(), flush=True)
 
 
 def exact_clock():
@@ -252,17 +268,14 @@ def run_clock():
             clock = math.floor(exact_clock())
             if clock != state["clock"]:
                 state["clock"] = clock
-                try:
-                    play_due(clock)
-                except OSError as error:  # PowerShell died, the next text starts it again
-                    print(error, flush=True)
+                play_due(clock)
 
 
 def play_due(clock, ready=""):
     text = f"{ready} {check(clock)}".strip()
-    if text:
-        speak(text)
-    run_reminders(clock)
+    due_now = run_reminders(clock)
+    if text or due_now:
+        threading.Thread(target=play_all, args=(text, due_now), daemon=True).start()
 
 
 def handle(data):

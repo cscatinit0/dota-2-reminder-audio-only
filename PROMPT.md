@@ -69,12 +69,11 @@ Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
 TTS: 1
 
 reminder     | start | end | interval  | reading speed | count | voice |
-beep         | 00:00 | inf | 00:15     |               |       |       |
-"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+[beep]       | 00:00 | inf | 00:15     |               |       |       |
+ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 ```
 
-- Without quotes = sound. Only `beep` and `ping` exist.
-- In quotes = spoken text, never a sound, even if the text has beep or ping in it.
+- `[beep]` and `[ping]` = sound. All other text is spoken, without quotes. Ignore quotes of old files.
 - `start`, `end`, `interval` are mm:ss of game time. Start can be negative, like -01:00.
 - `end` is `inf` or a time. A reminder exactly at the end time still plays.
 - `count`: how many times in a row the text or sound plays each time, 1 to 20.
@@ -82,7 +81,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 - `TTS:` line: voice of the whole file, id or full voice name.
 - Empty cells: start = 00:00, end = inf, interval = play once, speed = x1, count = 1, voice = voice of the `TTS:` line.
 - Missing cells at the end of a row are fine. Skip the header row.
-- Bad row (bad time, unknown id, unknown word without quotes): skip it, print it, and say "oracle reminders have a bad line."
+- Bad row (bad time, unknown id, unknown sound in [ ], no text): skip it, print it, and say "oracle reminders have a bad line."
 
 ## Timing
 - Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. The first message after such a hole has an old clock: ignore a clock that is behind, unless the next one is behind too. Stop it while `map.paused` is true, or if Dota repeats the same clock. No data for 15 seconds (45 while paused): no match.
@@ -94,7 +93,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 ## Sound
 - `beep`: 800 Hz, 0.25 sec, once. `ping`: 1500 Hz, 0.15 sec, 3 times with 0.08 sec pauses.
 - Make the wav data in memory with `wave`, volume 0.5, and play it with `winsound`.
-- Play sounds in a thread, one at a time, so the server never waits.
+- Play in a thread, so the server never waits. Rules of the same second play one after another, top row first: PowerShell answers when a text was spoken.
 
 ## Speech
 - Use Windows `System.Speech` through PowerShell. Use `pwsh` if installed, it finds more voices. If not, use `powershell`.
@@ -133,18 +132,19 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
 - Bottom: Add, Edit, Duplicate, Delete, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
-- Double click = edit, Delete key = delete.
+- Edit in the table: double click on a cell, the pencil at the end of the row, or Enter opens a field over the cell: Enter = ready, Tab = next cell, Escape = cancel. Show a short hint at the bottom right, in red if the value is wrong. `count` is a number control, reminder, end, TTS and speed have a list.
+- Bin at the end of each row, or Delete key = delete. Rows can be dragged to another place, a gold line shows where.
+- Add makes an empty rule below the selected one and opens its text. A rule without text is always disabled, it turns on when it gets a text.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
 - All buttons show only an icon, the name shows as a tip under the mouse.
 - Columns in the window: checkbox, reminder, start, interval, end, count, TTS, reading speed. The file keeps its own order. TTS shows id and name of the voice.
 - One line is called a rule. Each rule has a checkbox on the left, click or Space key: on / off. The checkbox in the header turns all rules on, or all off if all are on. It shows a line if only some are on.
 - Dim the rules that are off, and rules that will not play again in this match.
 - When a rule plays, its row glows gold and fades out in 4 seconds, also if it is selected or the app is muted.
-- The checkbox turns a row off by putting `//` in front of it in the file, and on again. Other comments are not shown in the table.
+- The checkbox turns a row off by putting `//` in front of it in the file, and on again. A commented line with at least 6 `|` is a disabled row, other comments are not shown in the table.
 - Duplicate puts a copy below the selected row and selects it. Rows that differ in any column all play.
 - Undo and Redo (also Ctrl+Z, Ctrl+Y): for add, edit, duplicate, delete, enable, disable and default TTS. History stays after saving, and is cleared when another hero is chosen or the file changed in another program.
 - Hero without a file: show a copy of `default.txt`. Save makes the file of this hero.
-- Add and Edit open a small window in the middle of the main window, with one field for each column and an OK button. `count` is a number control. Text without quotes gets quotes, except beep and ping. Wrong value: show an error.
 - The window only edits the text files, and keeps comments, empty lines and all other rows as they are. Save to a temp file, then replace the old file.
 - Files edited in another program: refresh the table. If there are unsaved changes, keep them and ask before overwriting.
 
@@ -163,8 +163,8 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 TTS: 1
 
 reminder     | start | end | interval  | reading speed | count | voice |
-beep         | 00:00 | inf | 00:15     |               |       |       |
-"ping runes" | 00:00 | inf | 02:00     | x2            |       |       |
+[beep]       | 00:00 | inf | 00:15     |               |       |       |
+ping runes   | 00:00 | inf | 02:00     | x2            |       |       |
 ```
 
 `oracle.txt`:
@@ -173,15 +173,15 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 TTS: 4
 
 reminder                   | start | end   | interval  | reading speed | count | voice |
-"60  Ping  Prognosticate!" | 05:00 | inf   | 02:00     |               |       | 1     |
-"30  Ping  Prognosticate!" | 05:30 | inf   | 02:00     |               |       | 1     |
-"15  Ping  Prognosticate!" | 05:45 | inf   | 02:00     |               |       | 1     |
-beep                       | 01:59 | inf   | 02:00     |               |       |       |
-"now Ping  Prognosticate!" | 06:00 | inf   | 02:00     |               |       | 3     |
-"Gank mid."                | 05:00 | 13:00 | 02:00     |               |       | 3     |
-"30  Lotus."               | 02:30 | 10:00 | 03:00     |               |       |       |
-"10  Lotus."               | 02:50 | 10:00 | 03:00     |               |       |       |
-"now Lotus."               | 02:55 | 10:00 | 03:00     |               |       |       |
+60  Ping  Prognosticate!   | 05:00 | inf   | 02:00     |               |       | 1     |
+30  Ping  Prognosticate!   | 05:30 | inf   | 02:00     |               |       | 1     |
+15  Ping  Prognosticate!   | 05:45 | inf   | 02:00     |               |       | 1     |
+[beep]                     | 01:59 | inf   | 02:00     |               |       |       |
+now Ping  Prognosticate!   | 06:00 | inf   | 02:00     |               |       | 3     |
+Gank mid.                  | 05:00 | 13:00 | 02:00     |               |       | 3     |
+30  Lotus.                 | 02:30 | 10:00 | 03:00     |               |       |       |
+10  Lotus.                 | 02:50 | 10:00 | 03:00     |               |       |       |
+now Lotus.                 | 02:55 | 10:00 | 03:00     |               |       |       |
 ```
 
 Voice ids can be different on another computer. Run `tts_options.py` first, then use ids that exist.
@@ -191,7 +191,7 @@ Put a short comment about the format at the top of both files.
 Send fake Dota data for a whole match with sound muted. Check:
 - file of the chosen hero and default file are loaded correctly
 - times, end, count and speed are correct
-- text in quotes never plays a sound
+- only [beep] and [ping] play a sound
 - every row uses the right voice
 - bad rows are skipped
 - add, edit and delete in the window work during a match, and comments in the file stay

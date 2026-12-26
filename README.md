@@ -46,7 +46,10 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 ## Edit reminders in the window
 The buttons show only icons. Keep the mouse on a button to see its name.
 
-- **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
+- **Edit**: double click a cell, or click the pencil of a row. Enter = ready, Tab = next cell, Escape = cancel.
+- **Add**: makes an empty rule below the selected one. It is off until you write its text.
+- **Delete**: click the bin of a row, or press the Delete key. **Duplicate** copies the selected rule.
+- **Drag** a row with the mouse to move it. Rules of the same time play one after another, top rule first.
 - **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key does the same for the selected rule. The checkbox at the top turns all rules on or off.
 - Rules that are off, and rules that will not play again in this match, are dim.
 - **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
@@ -60,7 +63,7 @@ Drag the line between two column names to resize a column.
 ## Columns
 | Column | Meaning | Empty |
 | --- | --- | --- |
-| reminder | `beep` or `ping` plays a sound, other text is spoken | not allowed |
+| reminder | `[beep]` or `[ping]` plays a sound, other text is spoken | rule is off |
 | start | first time, mm:ss of game time, can be negative like -01:00 | 00:00 |
 | end | last time, or `inf` for no end | inf |
 | interval | play again after this time | play once |
@@ -70,10 +73,10 @@ Drag the line between two column names to resize a column.
 
 The window shows the columns in another order than the file.
 
-Example: speak "ping runes" every 2 minutes, two times faster:
+Example: speak ping runes every 2 minutes, two times faster:
 
 ```
-"ping runes" | 00:00 | inf | 02:00 | x2 | | |
+ping runes | 00:00 | inf | 02:00 | x2 | | |
 ```
 
 ## Edit reminders in a text editor
@@ -85,12 +88,12 @@ Files are in the `reminders` folder: `oracle.txt`, `shadow_fiend.txt`, and so on
 TTS: 1
 
 reminder     | start | end | interval  | reading speed | count | voice |
-beep         | 00:00 | inf | 00:15     |               |       |       |
-"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+[beep]       | 00:00 | inf | 00:15     |               |       |       |
+ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 ```
 
-- In these files, spoken text needs quotes. `beep` and `ping` without quotes are sounds.
-- `//` in front of a row disables this reminder.
+- `[beep]` and `[ping]` are sounds, all other text is spoken. Quotes are not needed.
+- `//` in front of a row disables this reminder. Keep all `|` of the row, or the window does not show it.
 - `TTS:` is the default TTS of the file, an id from `TTS_options.txt`.
 
 ## Voices

@@ -37,13 +37,17 @@ GLOW_TIME = 4  # seconds that a rule glows after it played
 TICK = 250     # milliseconds. How often the window looks for something new to draw
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
-WIDTHS = {"reminder": 338, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 236, "reading speed": 118}
-HELP = """beep or ping = sound, other text is spoken
-time is mm:ss, end can be inf
-empty: start = 00:00, end = inf, interval = once,
-speed = x1, TTS = default TTS
-count = times in a row, 1 to 20"""
-
+ROW_ICONS = {"edit": "\U0001f589", "delete": "\U0001f5d1"}  # pencil and bin at the end of each row
+WIDTHS = {"reminder": 288, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 214, "reading speed": 118, "edit": 34, "delete": 34}
+HINTS = {  # shown while a cell is open
+    "reminder": "text to speak, or [beep] or [ping] for a sound",
+    "start": "first time, mm:ss, empty = 00:00",
+    "interval": "play again after mm:ss, empty = once",
+    "end": "last time, mm:ss or inf",
+    "count": "times in a row, 1 to 20",
+    "TTS": "voice, empty = default TTS",
+    "reading speed": "like x1.5 or x2, empty = x1",
+}
 USER32 = ctypes.WinDLL("user32")
 USER32.WindowFromPoint.argtypes = [POINT]
 USER32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
@@ -66,15 +70,7 @@ def hero_list():
 
 def split_row(line):
     cells = [cell.strip() for cell in line.split("|")] + [""] * 7
-    return cells[:7]
-
-
-def add_quotes(text):
-    """beep and ping stay sounds, other text gets quotes."""
-    text = text.strip()
-    if not text or text.lower() in app.SOUNDS or text[0] in '"\u201c':
-        return text
-    return f'"{text}"'
+    return [cells[0].strip('"\u201c\u201d')] + cells[1:7]  # old files have quotes
 
 
 def voice_id(text):
@@ -113,15 +109,14 @@ class ReminderFile:
             line = line.strip()
             if not line:
                 continue
-            if line.startswith("//"):
-                cells = split_row(line[2:])
-                if "|" in line and (cells[0][:1] in ['"', "\u201c"] or cells[0].lower() in app.SOUNDS):
-                    self.rows[number] = cells
+            if line.startswith("//"):  # a comment, or a disabled row if it has all the cells
+                if line.count("|") >= 6 and not app.HEADER.match(line[2:].strip()):
+                    self.rows[number] = split_row(line[2:])
                     self.disabled.add(number)
                 continue
-            if re.match(r"reminder\s*\|", line):
+            if app.HEADER.match(line):
                 self.header = number
-            elif line.upper().startswith("TTS:"):
+            elif line.upper().startswith("TTS:") and "|" not in line:
                 self.tts = number
             else:
                 self.rows[number] = split_row(line)
@@ -144,26 +139,42 @@ class ReminderFile:
         parts = [(" " + cell if i else cell).ljust(widths[i] - 1) + " " for i, cell in enumerate(cells)]
         return "|".join(parts) + "|"
 
-    def add(self, cells):
+    def end(self):
+        """Line number below the last row."""
         places = list(self.rows) + ([self.header] if self.header is not None else [])
-        place = max(places) + 1 if places else len(self.lines)
-        self.lines.insert(place, self.make_line(cells))
+        return max(places) + 1 if places else len(self.lines)
+
+    def add(self, number):
+        """New row without text at this line. It is disabled, the app can not play it."""
+        self.lines.insert(number, "//" + self.make_line(["", "00:00", "inf", "", "", "", ""]))
         self.read_rows()
 
     def edit(self, number, cells):
-        self.lines[number] = ("//" if number in self.disabled else "") + self.make_line(cells)
+        """A row without text is always disabled. It turns on when it gets its text."""
+        had_text = self.rows[number][0]
+        off = not cells[0] or number in self.disabled and had_text
+        self.lines[number] = ("//" if off else "") + self.make_line(cells)
+        self.read_rows()
+
+    def move(self, number, place):
+        """Put a row in front of another line."""
+        line = self.lines.pop(number)
+        self.lines.insert(place - (place > number), line)
         self.read_rows()
 
     def toggle(self, *numbers):
         """Disabled row = comment, the app skips it."""
         for number in numbers:
             line = self.lines[number].strip()
+            if line.count("|") < 6:  # a short row needs all cells, or it looks like a comment
+                line = self.make_line(self.rows[number])
             self.lines[number] = line[2:].lstrip() if number in self.disabled else "//" + line
         self.read_rows()
 
     def toggle_all(self):
-        """All rules on. If they are all on already: all off."""
-        self.toggle(*(self.disabled or self.rows))
+        """All rules on. If they are all on already: all off. Rows without text stay off."""
+        off = [number for number in self.disabled if self.rows[number][0]]
+        self.toggle(*(off or [number for number in self.rows if number not in self.disabled]))
 
     def duplicate(self, number):
         self.lines.insert(number + 1, self.lines[number])
@@ -178,59 +189,6 @@ class ReminderFile:
         temp = self.path.with_suffix(".tmp")
         temp.write_bytes((self.newline.join(self.lines) + self.newline).encode("utf-8"))
         os.replace(temp, self.path)
-
-
-class EditWindow(tk.Toplevel):
-    def __init__(self, parent, title, cells, on_save):
-        super().__init__(parent, background=theme.BACK, padx=10, pady=8)
-        self.withdraw()  # show it when it is in the right place
-        self.title(title)
-        self.resizable(False, False)
-        self.transient(parent)
-        self.on_save = on_save
-        choices = {"reminder": ["beep", "ping"], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "TTS": voice_list()}
-        fields = {}
-        for i, name in enumerate(SHOWN):
-            cell = cells[COLUMNS.index(name)]
-            ttk.Label(self, text=name).grid(row=i, column=0, sticky="w", padx=8, pady=3)
-            if name == "count":
-                field = ttk.Spinbox(self, width=40, from_=1, to=20)
-            elif name in choices:
-                field = ttk.Combobox(self, width=40, values=choices[name])
-            else:
-                field = ttk.Entry(self, width=43)
-            field.insert(0, voice_name(cell) if name == "TTS" else cell or ("1" if name == "count" else ""))
-            field.grid(row=i, column=1, padx=8, pady=3)
-            fields[name] = field
-        self.fields = [fields[name] for name in COLUMNS]
-        ttk.Label(self, text=HELP, style="Dim.TLabel").grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
-        parent.icon_button(self, "OK", self.ok, "Gold.TButton").grid(row=8, column=1, sticky="e", padx=8, pady=8)
-        self.bind("<Return>", lambda event: self.ok())
-        self.bind("<Escape>", lambda event: self.destroy())
-        theme.dark_title(self)
-        # middle of the main window
-        x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_reqwidth()) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_reqheight()) // 2
-        self.geometry(f"+{x}+{y}")
-        self.deiconify()
-        self.fields[0].focus()
-        self.wait_visibility()  # grab_set fails on a window that is not visible yet
-        self.grab_set()
-
-    def ok(self):
-        cells = [field.get().strip() for field in self.fields]
-        cells[0] = add_quotes(cells[0])
-        cells[5] = "" if cells[5] == "1" else cells[5]  # empty = 1
-        cells[6] = voice_id(cells[6])
-        try:
-            if "|" in "".join(cells) or "/*" in "".join(cells):
-                raise ValueError
-            app.read_line("|".join(cells) + "|")
-        except ValueError:
-            messagebox.showerror("Wrong value", "Check the fields.\n\n" + HELP + "\n\n| and /* are not allowed.", parent=self)
-            return
-        self.destroy()
-        self.on_save(cells)
 
 
 class HeroBox(ttk.Combobox):
@@ -318,7 +276,8 @@ class Window(tk.Tk):
         self.saved = []        # lines of the file on disk
         self.undo_list = []    # older versions of the lines
         self.redo_list = []
-        self.edit_window = None
+        self.editor = None  # field over a cell while the user edits it
+        self.drag = None    # (line number, y) of the row under the pressed mouse button
         self.icons = {}  # name -> pictures of the button
 
         self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
@@ -381,15 +340,15 @@ class Window(tk.Tk):
 
         middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(middle, columns=COLUMNS, displaycolumns=SHOWN, show="tree headings", selectmode="browse")
+        self.table = ttk.Treeview(middle, columns=COLUMNS + list(ROW_ICONS), displaycolumns=SHOWN + list(ROW_ICONS), show="tree headings", selectmode="browse")
         self.checked = tk.PhotoImage(file=CHECKED)
         self.unchecked = tk.PhotoImage(file=UNCHECKED)
         self.mixed = tk.PhotoImage(file=MIXED)
         self.table.heading("#0", image=self.checked, command=self.toggle_all)
         self.table.column("#0", width=42, minwidth=42, stretch=False)  # checkbox
         for name, width in WIDTHS.items():
-            self.table.heading(name, text=name, anchor="w")
-            self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
+            self.table.heading(name, text="" if name in ROW_ICONS else name, anchor="w")
+            self.table.column(name, width=width, minwidth=30, stretch=False)  # free to resize
         bar = ttk.Scrollbar(middle, command=self.table.yview)
         wide_bar = ttk.Scrollbar(middle, orient="horizontal", command=self.table.xview)
         self.table.configure(yscrollcommand=lambda *place: self.show_bar(bar, *place),
@@ -403,8 +362,13 @@ class Window(tk.Tk):
         self.glowing = {}  # line number -> time when the rule played
         self.rules = {}    # line number -> rule as the app reads it, None = disabled or bad
         self.table.bind("<<TreeviewSelect>>", lambda event: self.show_selected())
+        self.drop_line = tk.Frame(self.table, height=2, background=theme.GOLD)  # shows where a dragged row goes
+        self.bind("<Button-1>", lambda event: event.widget != self.editor and self.finish_edit())  # click beside the open cell
         self.table.bind("<Button-1>", self.click)
-        self.table.bind("<Double-1>", lambda event: self.click(event) or self.table.identify_row(event.y) and self.edit())
+        self.table.bind("<B1-Motion>", self.drag_row)
+        self.table.bind("<ButtonRelease-1>", self.drop_row)
+        self.table.bind("<Double-1>", self.double_click)
+        self.table.bind("<Return>", lambda event: self.edit())
         self.table.bind("<space>", lambda event: self.toggle())
         self.table.bind("<Delete>", lambda event: self.delete())
         self.table.focus_set()
@@ -437,6 +401,7 @@ class Window(tk.Tk):
 
     def show_bar(self, bar, first, last):
         """Show a scrollbar only if there is something to scroll."""
+        self.after_idle(self.place_editor)
         bar.set(first, last)
         if float(first) <= 0 and float(last) >= 1:
             bar.grid_remove()
@@ -478,7 +443,7 @@ class Window(tk.Tk):
         self.update_idletasks()  # draw the planets now, or Tk draws everything between them and the clock too
         self.show_clock()
         self.glow()
-        if not self.changed and not (self.edit_window and self.edit_window.winfo_exists()):  # never throw away unsaved work
+        if not self.changed and not self.editor:  # never throw away unsaved work
             self.load_file()
 
     def move_planets(self):
@@ -522,15 +487,71 @@ class Window(tk.Tk):
             self.banner.itemconfigure(self.file_text, fill=theme.TEXT if day else theme.DIM)
             self.banner.itemconfigure(self.day_icon, image={True: self.sun, False: self.moon, None: ""}[day])
 
+    def cell_at(self, event):
+        """(row, column name) under the mouse. The checkbox is the column "#0"."""
+        column = int(self.table.identify_column(event.x)[1:] or 0)
+        names = ["#0"] + SHOWN + list(ROW_ICONS)
+        return self.table.identify_row(event.y), names[column] if column < len(names) else ""
+
     def click(self, event):
-        """Click on a checkbox: rule on or off."""
-        row = self.table.identify_row(event.y)
-        if row and self.table.identify_column(event.x) == "#0":
-            self.table.selection_set(row)
-            self.table.focus_set()
+        """Checkbox: rule on or off. Pencil: edit. Bin: delete. Other cells: a row can be dragged."""
+        self.drag = None
+        if self.editor and not self.finish_edit():
+            return "break"  # wrong value, stay in the cell
+        row, column = self.cell_at(event)
+        if not row:
+            return None
+        self.table.selection_set(row)
+        self.table.focus_set()
+        if column == "#0":
             self.toggle()
+        elif column == "edit":
+            self.edit()
+        elif column == "delete":
+            self.delete()
+        else:
+            self.drag = int(row), event.y
+            return None
+        return "break"
+
+    def double_click(self, event):
+        row, column = self.cell_at(event)
+        if row and column in SHOWN:
+            self.drag = None
+            self.edit(column)
             return "break"
-        return None
+        return self.click(event)  # fast clicks on a checkbox
+
+    def drop_place(self, y):
+        """(line number, y of the gold line) where a row goes if the mouse button is released here."""
+        for row in self.table.get_children():
+            box = self.table.bbox(row)
+            if box and y < box[1] + box[3] / 2:
+                return int(row), box[1]
+            bottom = box[1] + box[3] if box else 0
+        return self.file.end(), bottom
+
+    def drag_row(self, event):
+        if self.drag and (self.drop_line.winfo_manager() or abs(event.y - self.drag[1]) > 6):
+            if event.y < 30 or event.y > self.table.winfo_height():
+                self.table.yview_scroll(-1 if event.y < 30 else 1, "units")
+            self.drop_line.place(x=0, y=self.drop_place(event.y)[1] - 1, relwidth=1)
+            self.table["cursor"] = "fleur"
+
+    def drop_row(self, event):
+        if self.drag and self.drop_line.winfo_manager():
+            number, place = self.drag[0], self.drop_place(event.y)[0]
+            rows = list(self.file.rows) + [self.file.end()]
+            if place not in [number, rows[rows.index(number) + 1]]:  # not the same place
+                self.change(self.file.move, number, place)
+                self.select(place - (place > number))
+        self.drag = None
+        self.drop_line.place_forget()
+        self.table["cursor"] = ""
+
+    def select(self, number):
+        self.table.selection_set(str(number))
+        self.table.see(str(number))
 
     def glow(self):
         """Rules that just played shine gold and fade out."""
@@ -587,6 +608,7 @@ class Window(tk.Tk):
 
     def show_file(self):
         """Fill the table."""
+        self.close_editor()
         self.changed = bool(self.file) and self.file.lines != self.saved
         self.undo_button["state"] = "normal" if self.undo_list else "disabled"
         self.redo_button["state"] = "normal" if self.redo_list else "disabled"
@@ -606,7 +628,7 @@ class Window(tk.Tk):
                 tags = [] if self.rules[number] else ["bad"]
             if i % 2:
                 tags.append("stripe")
-            cells = cells[:6] + [voice_name(cells[6])]
+            cells = cells[:6] + [voice_name(cells[6])] + list(ROW_ICONS.values())
             box = self.unchecked if number in self.file.disabled else self.checked
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
         self.glowing = {number: start for number, start in self.glowing.items() if number in self.rules}
@@ -641,7 +663,9 @@ class Window(tk.Tk):
         self.go_back(self.redo_list, self.undo_list)
 
     def go_back(self, from_list, to_list):
-        if from_list:
+        if self.editor:  # Ctrl+Z in an open cell only closes it
+            self.close_editor()
+        elif from_list:
             to_list.append(self.file.lines)
             self.file.lines = from_list.pop()
             self.file.read_rows()
@@ -652,15 +676,85 @@ class Window(tk.Tk):
         return int(self.table.selection()[0]) if self.table.selection() else None
 
     def add(self):
+        """New empty rule below the selected one, or at the end."""
         if self.file:
-            self.edit_window = EditWindow(self, "Add rule", ["", "00:00", "inf", "", "", "", ""],
-                                          lambda cells: self.change(self.file.add, cells))
+            number = self.selected()
+            place = self.file.end() if number is None else number + 1
+            self.change(self.file.add, place)
+            self.select(place)
+            self.edit()
 
-    def edit(self):
+    def edit(self, column="reminder"):
+        """Open one cell of the selected row. Enter = ready, Tab = next cell, Escape = cancel."""
         number = self.selected()
-        if number is not None:
-            self.edit_window = EditWindow(self, "Edit rule", self.file.rows[number],
-                                          lambda cells: self.change(self.file.edit, number, cells))
+        if number is None:
+            return
+        self.close_editor()
+        cell = self.file.rows[number][COLUMNS.index(column)]
+        lists = {"reminder": ["[beep]", "[ping]"], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "TTS": voice_list()}
+        if column == "count":
+            self.editor = ttk.Spinbox(self.table, from_=1, to=20)
+        elif column in lists:
+            self.editor = ttk.Combobox(self.table, values=lists[column])
+            self.editor.bind("<<ComboboxSelected>>", lambda event: self.finish_edit())
+        else:
+            self.editor = ttk.Entry(self.table)
+        self.editor.cell = number, column
+        self.editor.insert(0, voice_name(cell) if column == "TTS" else cell or ("1" if column == "count" else ""))
+        self.editor.select_range(0, "end")
+        self.editor.bind("<Return>", lambda event: self.finish_edit())
+        self.editor.bind("<Escape>", lambda event: self.close_editor())
+        self.editor.bind("<Tab>", lambda event: self.next_cell(1))
+        self.editor.bind("<Shift-Tab>", lambda event: self.next_cell(-1))
+        self.table.see(str(number))
+        self.place_editor()
+        self.editor.focus_set()
+        self.show_status(hint=HINTS[column])
+
+    def place_editor(self):
+        """Keep the open field over its cell, also after scrolling."""
+        if self.editor:
+            box = self.table.bbox(*self.editor.cell)
+            if box:
+                self.editor.place(x=box[0], y=box[1], width=box[2], height=box[3])
+            else:
+                self.editor.place_forget()
+
+    def close_editor(self):
+        if self.editor:
+            self.editor.destroy()
+            self.editor = None
+            self.table.focus_set()
+            self.show_status()
+
+    def next_cell(self, step):
+        column = SHOWN.index(self.editor.cell[1]) + step
+        if self.finish_edit() and 0 <= column < len(SHOWN):
+            self.edit(SHOWN[column])
+        return "break"
+
+    def finish_edit(self):
+        """Put the text of the open field in the table. Return False if it is wrong."""
+        if not self.editor:
+            return True
+        number, column = self.editor.cell
+        text = self.editor.get().strip()
+        if column == "TTS":
+            text = voice_id(text)
+        elif column == "count" and text == "1":
+            text = ""  # empty = 1
+        test = ["text"] + [""] * 6
+        test[COLUMNS.index(column)] = text or ("text" if column == "reminder" else "")
+        if "|" in text or "/*" in text or text.startswith("//") or not self.read_rule("|".join(test)):
+            self.show_status(f"Wrong {column}: {HINTS[column]}")
+            return False
+        cells = list(self.file.rows[number])
+        cells[COLUMNS.index(column)] = text
+        if cells == self.file.rows[number]:
+            self.close_editor()
+        else:
+            self.change(self.file.edit, number, cells)
+        return True
 
     def show_ended(self):
         """Dim the rules that will not play again in this match."""
@@ -682,8 +776,12 @@ class Window(tk.Tk):
 
     def toggle(self):
         number = self.selected()
-        if number is not None:
+        if number is None:
+            return
+        if self.file.rows[number][0]:
             self.change(self.file.toggle, number)
+        else:
+            self.edit()  # needs a text first
 
     def mute(self):
         """Works at once, for all sounds and speech. Reminders missed while muted are not played later."""
@@ -693,8 +791,9 @@ class Window(tk.Tk):
         self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "Icon.TButton"
         self.show_status()
 
-    def show_status(self, problem=""):
-        self.status["text"] = problem or ("MUTED" if app.state["muted"] else "")
+    def show_status(self, problem="", hint=""):
+        self.status["text"] = problem or hint or ("MUTED" if app.state["muted"] else "")
+        self.status["foreground"] = theme.DIM if hint else theme.RED
 
     def duplicate(self):
         number = self.selected()
