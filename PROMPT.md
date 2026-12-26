@@ -7,16 +7,18 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 - All reminders come from text files. The only one in code is "Clock is 0 seconds." at 0:00, to check sync.
 
 ## Files
-- `gui.py`: the window, it also starts the server
-- `rune_reminder.py`: server, timing, sound and speech
-- `start.bat`: runs `gui.py`
+Python code in `src`, all other files in the project folder.
+- `src/gui.py`: the window, it also starts the server
+- `src/rune_reminder.py`: server, timing, sound and speech
+- `start.bat`: runs `src/gui.py`
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
 - `heroes.txt`: all Dota 2 hero names, one per line
 - `last_hero.txt`: hero chosen last time
 - `TTS_options.txt`: installed voices with ids
-- `tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
+- `src/tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
 - `gamestate_integration_runes.cfg`: Dota config
-- `setup.py`, `setup.bat`: install
+- `src/setup.py`, `setup.bat`: install
+- `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
 - `AGENTS.md`: one line that points to `CLAUDE.md`
 - `.gitignore`: `__pycache__/`, `last_hero.txt`

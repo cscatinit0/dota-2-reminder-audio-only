@@ -3,14 +3,13 @@ import os
 import re
 import sys
 import tkinter as tk
-from pathlib import Path
 from tkinter import messagebox, ttk
 
 import rune_reminder as app
 from tts_options import read_options
 
-HEROES = Path(__file__).parent / "heroes.txt"        # names for the hero list
-LAST_HERO = Path(__file__).parent / "last_hero.txt"  # chosen again at next start
+HEROES = app.ROOT / "heroes.txt"        # names for the hero list
+LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
 WIDTHS = [260, 60, 60, 70, 100, 60, 60]
 HELP = """beep or ping = sound, other text is spoken

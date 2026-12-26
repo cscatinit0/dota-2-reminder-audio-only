@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-python tts_options.py
+python src\tts_options.py
 pause

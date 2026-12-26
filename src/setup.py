@@ -4,7 +4,7 @@ import re
 import shutil
 import winreg
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # project folder, one above src
 CONFIG = "gamestate_integration_runes.cfg"
 OPTION = "-gamestateintegration"
 STARTUP = os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs\Startup")

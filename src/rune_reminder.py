@@ -8,12 +8,11 @@ import threading
 import time
 import wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
 
-from tts_options import POWERSHELL, read_options
+from tts_options import POWERSHELL, ROOT, read_options
 
 PORT = 44444
-REMINDERS = Path(__file__).parent / "reminders"  # default.txt, oracle.txt, ...
+REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
 BEEP_VOLUME = 0.5  # 0 to 1
 
 said = set()

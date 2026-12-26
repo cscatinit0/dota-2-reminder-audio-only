@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-python gui.py
+python src\gui.py
 pause

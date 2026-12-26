@@ -4,14 +4,16 @@ Reads the game clock from Dota 2 and plays audio reminders. A window edits the r
 Windows only, Python standard library only, no pip packages.
 
 ## Files
-- `gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete reminders, choose voice, show the clock. Starts the server of `rune_reminder.py`.
-- `rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
+Python code is in `src`, everything the user opens or edits is in the project folder.
+- `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete reminders, choose voice, show the clock. Starts the server of `rune_reminder.py`.
+- `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
-- `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `tts_options.py` to fill it, old ids stay the same.
-- `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms. `setup.py` copies it to the Dota folder.
-- `setup.bat`: runs `setup.py` (Dota config, launch option check, autostart).
-- `start.bat`: runs `gui.py`.
+- `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `src/tts_options.py` to fill it, old ids stay the same.
+- `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms. `src/setup.py` copies it to the Dota folder.
+- `setup.bat`: runs `src/setup.py` (Dota config, launch option check, autostart).
+- `start.bat`: runs `src/gui.py`.
+- `README.md`: how to use the app, for users.
 
 ## How it works
 - Dota sends only `map` (clock, match id, game state). The user chooses the hero in the window.

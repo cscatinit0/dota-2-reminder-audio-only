@@ -3,7 +3,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-FILE = Path(__file__).parent / "TTS_options.txt"
+ROOT = Path(__file__).parent.parent  # project folder, one above src
+FILE = ROOT / "TTS_options.txt"
 POWERSHELL = shutil.which("pwsh") or "powershell"  # PowerShell 7 finds more voices
 # only voices that really work
 COMMAND = """
