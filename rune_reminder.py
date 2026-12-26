@@ -1,0 +1,262 @@
+import ctypes
+import io
+import json
+import math
+import re
+import subprocess
+import threading
+import time
+import wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from tts_options import POWERSHELL, read_options
+
+PORT = 44444
+REMINDERS = Path(__file__).parent / "reminders"  # default.txt, oracle.txt, ...
+BEEP_VOLUME = 0.5  # 0 to 1
+
+said = set()
+last_clock = 0
+last_match = "0"
+reminders = []    # lines of the loaded file
+state = {"clock": None, "hero": "default", "voice": "", "file": None}
+
+
+def read_time(text):
+    """"02:30" -> 150"""
+    minutes, seconds = text.lstrip("-").split(":")
+    total = int(minutes) * 60 + int(seconds)
+    return -total if text.startswith("-") else total
+
+
+def read_voice(text):
+    """Voice id from TTS_options.txt -> voice name. A name stays a name."""
+    if not text.isdigit():
+        return text
+    options = read_options()
+    if text not in options:
+        raise ValueError
+    return options[text]
+
+
+def read_line(line):
+    """Turn one table line into a reminder. ValueError = bad line."""
+    cells = [cell.strip() for cell in line.split("|")] + [""] * 7
+    text, start, end, interval, speed, count, voice_id = cells[:7]
+    quoted = text[:1] in ['"', "\u201c"]
+    if not quoted and text.lower() not in SOUNDS:
+        raise ValueError
+    reminder = {
+        "sound": "" if quoted else text.lower(),  # no quotes = sound
+        "text": text.strip('"\u201c\u201d'),
+        "start": read_time(start or "00:00"),
+        "end": math.inf if end in ["", "inf"] else read_time(end),
+        "interval": read_time(interval) if interval else 0,  # 0 = once
+        "speed": float(speed.lower().strip("x ") or 1),
+        "count": int(count or 1),  # play this many times in a row
+        "voice": read_voice(voice_id),  # empty = voice of the TTS line
+    }
+    if "|" not in line or not text or reminder["interval"] < 0 or not 0 < reminder["speed"] < 100 or not 1 <= reminder["count"] <= 20:
+        raise ValueError
+    return reminder
+
+
+def find_file(hero):
+    """Return (path, time of last change) of this hero's file, or of default.txt."""
+    for path in [REMINDERS / f"{hero}.txt", REMINDERS / "default.txt"]:
+        if path.exists():
+            return path, path.stat().st_mtime_ns
+    return path, 0
+
+
+def load_reminders(hero):
+    """Load file of this hero, or default.txt. Return text to speak."""
+    state["file"] = find_file(hero)
+    path = state["file"][0]
+    if path.stem != hero:
+        print(f"No {hero}.txt, using default.txt", flush=True)
+    reminders.clear()
+    state["voice"] = ""
+    if not path.exists():
+        return "No reminder file."
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    say = f"{path.stem} reminders ready."
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("//") or re.match(r"reminder\s*\|", line):
+            continue
+        try:
+            if line.upper().startswith("TTS:"):
+                state["voice"] = read_voice(line[4:].strip())
+            else:
+                reminders.append(read_line(line))
+        except ValueError:
+            print("BAD LINE:", line, flush=True)
+            say = f"{path.stem} reminders have a bad line."
+    print(f"Loaded {path.name}: {len(reminders)} reminders", flush=True)
+    return say
+
+
+def is_due(name, event_time, clock):
+    """True once, in the 5 seconds after event_time."""
+    if event_time <= clock < event_time + 5 and (name, event_time) not in said:
+        said.add((name, event_time))
+        return True
+    return False
+
+
+def check(clock):
+    """Return text to speak, or empty string."""
+    global last_clock
+    # bot and demo games have match id 0: new match = clock went back
+    if last_match == "0" and clock < last_clock - 5:
+        said.clear()
+    last_clock = clock
+    # read the real clock at game start, to confirm sync
+    return f"Clock is {clock} seconds." if is_due("start", 0, clock) else ""
+
+
+def run_reminders(clock):
+    """Beep or speak every reminder from the file that is due now."""
+    for reminder in reminders:
+        if clock < reminder["start"]:
+            continue
+        interval = reminder["interval"]
+        number = (clock - reminder["start"]) // interval if interval else 0
+        due = reminder["start"] + number * interval
+        name = tuple(reminder.values())  # stays the same when other rows change
+        if due > reminder["end"] or not is_due(name, due, clock):
+            continue
+        if reminder["sound"]:
+            if clock - due <= 2:  # late beep is wrong beep
+                threading.Thread(target=play, args=(SOUNDS[reminder["sound"]], reminder["count"]), daemon=True).start()
+        else:
+            for i in range(reminder["count"]):
+                speak(reminder["text"], reminder["speed"], reminder["voice"])
+
+
+def make_sound(tone, seconds, count):
+    """Make a small wav sound in memory: count beeps with short pauses."""
+    rate = 44100
+    data = bytearray()
+    for i in range(count):
+        for n in range(int(rate * seconds)):
+            value = math.sin(2 * math.pi * tone * n / rate) * BEEP_VOLUME
+            data += int(value * 32767).to_bytes(2, "little", signed=True)
+        data += bytes(int(rate * 0.08) * 2)  # pause
+    file = io.BytesIO()
+    with wave.open(file, "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(rate)
+        sound.writeframes(data)
+    return file.getvalue()
+
+
+BEEP_SOUND = make_sound(800, 0.25, 1)
+SOUNDS = {"beep": BEEP_SOUND, "ping": make_sound(1500, 0.15, 3)}  # words without quotes in the file
+sound_lock = threading.Lock()  # one sound at a time
+
+
+def play(sound, count=1):
+    import winsound
+    with sound_lock:
+        try:
+            for i in range(count):
+                if i:
+                    time.sleep(0.2)
+                winsound.PlaySound(sound, winsound.SND_MEMORY)
+        except RuntimeError as error:
+            print("Sound ERROR:", error, flush=True)
+
+
+voice = None  # PowerShell that speaks
+voice_lock = threading.Lock()
+
+
+def speak(text, speed=1, voice_name=""):
+    """One PowerShell stays open and reads lines aloud. Starting it every time is slow."""
+    global voice
+    print(text, flush=True)
+    command = (
+        "Add-Type -AssemblyName System.Speech; "
+        "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        "$default = $voice.Voice.Name; "
+        "while ($line = [Console]::In.ReadLine()) { "
+        "$name, $rate, $text = $line -split '\\|', 3; "
+        "if (-not $name) { $name = $default }; "
+        "try { $voice.SelectVoice($name) } "
+        "catch { Write-Host 'Voice not found:' $name; $voice.SelectVoice($default) }; "
+        "$voice.Rate = $rate; $voice.Speak($text) }"
+    )
+    # Windows speed is -10 to 10, 10 = 3 times faster
+    rate = max(-10, min(10, round(10 * math.log(speed, 3))))
+    with voice_lock:
+        if voice is None or voice.poll() is not None:
+            voice = subprocess.Popen(
+                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, text=True
+            )
+        voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{text}\n")
+        voice.stdin.flush()
+
+
+def handle(data):
+    global last_match
+    game = data.get("map") or {}
+    # pre game = 90 seconds before 0:00
+    playing = game.get("game_state") in [
+        "DOTA_GAMERULES_STATE_PRE_GAME",
+        "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+    ]
+    if not playing:
+        state["clock"] = None
+        return
+
+    clock = game.get("clock_time", 0)
+    match = str(game.get("matchid") or "0")
+    if match != last_match:  # same id after disconnect: keep everything
+        said.clear()
+        last_match = match
+    hero = state["hero"]  # chosen in the window
+    ready = ""
+    if state["clock"] is None:  # match start
+        ready = load_reminders(hero)
+    elif find_file(hero) != state["file"]:  # other hero or edited file: load again, speak only if something is wrong
+        ready = load_reminders(hero)
+        if ready.endswith("ready."):
+            ready = ""
+    state["clock"] = clock
+    text = f"{ready} {check(clock)}".strip()
+    if text:
+        speak(text)
+    run_reminders(clock)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(size)
+        self.send_response(200)
+        self.end_headers()
+        handle(json.loads(body))
+
+    def log_message(self, *args):
+        pass
+
+
+def start_server():
+    """Listen to Dota in the background. Return False if the port is used."""
+    # below normal priority: Dota goes first
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)
+    HTTPServer.allow_reuse_address = False  # do not run twice
+    try:
+        server = HTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        return False
+    print("Sound test: you should hear 1 beep", flush=True)
+    threading.Thread(target=play, args=(BEEP_SOUND,), daemon=True).start()
+    print("Waiting for match...", flush=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return True
