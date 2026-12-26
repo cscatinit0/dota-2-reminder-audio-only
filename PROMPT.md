@@ -20,7 +20,7 @@ Python code in `src`, all other files in the project folder.
 - `gamestate_integration_runes.cfg`: Dota config
 - `src/setup.py`, `setup.bat`: install
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`. The exe reads all other files next to it
-- `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: orrery like the one of Oracle: gold sun with a moon crescent at its bottom left, teal plate, three orbits with one planet each, closed outer ring with red gems. Simpler for small sizes
+- `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: orrery like the one of Oracle: gold sun with a moon crescent at its bottom left, teal plate, three orbits with one planet each, outer ring with six red gems, wide at the bottom, thin at the top with a gap (part of the design, not broken), gold pointer at the bottom. Simpler for small sizes
 - `icon.svg`: the same icon, animated with CSS: the planets are the clock (inner = hour, middle = minute, outer = second) and show the PC time when opened in a browser. Show it on top of the README
 - `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
