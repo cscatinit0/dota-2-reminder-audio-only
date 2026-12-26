@@ -22,16 +22,21 @@ DIGIT_WIDTH, DIGIT_HEIGHT = 48, 68             # one digit with its light
 DIGIT_STEP = 24                                # from one digit to the next, the light overlaps
 SUN = Path(__file__).parent / "sun.png"
 MOON = Path(__file__).parent / "moon.png"
+ICONS = Path(__file__).parent / "icons.png"    # icons of the buttons: normal, dim, dark for gold buttons
+ICON_NAMES = ["Add", "Edit", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute", "OK"]
+ICON_SIZE = 20
+MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
 GLOW_TIME = 4  # seconds that a rule glows after it played
 CLOCK_SIZE = 76                                # width and height of one hand or ring picture
-COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
-WIDTHS = [442, 80, 80, 90, 130, 80, 80]
+COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
+SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
+WIDTHS = {"reminder": 338, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 236, "reading speed": 118}
 HELP = """beep or ping = sound, other text is spoken
 time is mm:ss, end can be inf
 empty: start = 00:00, end = inf, interval = once,
-speed = x1, voice = voice of file
+speed = x1, TTS = default TTS
 count = times in a row, 1 to 20"""
 
 
@@ -70,6 +75,11 @@ def voice_id(text):
 
 def voice_list():
     return [""] + [f"{number} {name}" for number, name in read_options().items()]
+
+
+def voice_name(text):
+    """"3" -> "3 Microsoft Zira Desktop". Empty or unknown stays the same."""
+    return next((voice for voice in voice_list() if voice and voice_id(voice) == text), text)
 
 
 class ReminderFile:
@@ -140,6 +150,11 @@ class ReminderFile:
         self.lines[number] = line[2:].lstrip() if number in self.disabled else "//" + line
         self.read_rows()
 
+    def toggle_all(self):
+        """All rules on. If they are all on already: all off."""
+        for number in list(self.disabled or self.rows):
+            self.toggle(number)
+
     def duplicate(self, number):
         self.lines.insert(number + 1, self.lines[number])
         self.read_rows()
@@ -163,9 +178,10 @@ class EditWindow(tk.Toplevel):
         self.resizable(False, False)
         self.transient(parent)
         self.on_save = on_save
-        choices = {"reminder": ["beep", "ping"], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "voice": voice_list()}
-        self.fields = []
-        for i, name in enumerate(COLUMNS):
+        choices = {"reminder": ["beep", "ping"], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "TTS": voice_list()}
+        fields = {}
+        for i, name in enumerate(SHOWN):
+            cell = cells[COLUMNS.index(name)]
             ttk.Label(self, text=name).grid(row=i, column=0, sticky="w", padx=8, pady=3)
             if name == "count":
                 field = ttk.Spinbox(self, width=40, from_=1, to=20)
@@ -173,11 +189,12 @@ class EditWindow(tk.Toplevel):
                 field = ttk.Combobox(self, width=40, values=choices[name])
             else:
                 field = ttk.Entry(self, width=43)
-            field.insert(0, cells[i] or ("1" if name == "count" else ""))
+            field.insert(0, voice_name(cell) if name == "TTS" else cell or ("1" if name == "count" else ""))
             field.grid(row=i, column=1, padx=8, pady=3)
-            self.fields.append(field)
+            fields[name] = field
+        self.fields = [fields[name] for name in COLUMNS]
         ttk.Label(self, text=HELP, style="Dim.TLabel").grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
-        ttk.Button(self, text="OK", style="Gold.TButton", command=self.ok).grid(row=8, column=1, sticky="e", padx=8, pady=8)
+        parent.icon_button(self, "OK", self.ok, "Gold.TButton").grid(row=8, column=1, sticky="e", padx=8, pady=8)
         self.bind("<Return>", lambda event: self.ok())
         self.bind("<Escape>", lambda event: self.destroy())
         theme.dark_title(self)
@@ -287,6 +304,7 @@ class Window(tk.Tk):
         self.undo_list = []    # older versions of the lines
         self.redo_list = []
         self.edit_window = None
+        self.icons = {}  # name -> pictures of the button
 
         self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
         self.banner.pack(fill="x")
@@ -324,38 +342,38 @@ class Window(tk.Tk):
         ttk.Label(top, text="Hero").pack(side="left")
         self.hero_box = HeroBox(top, self.choose_hero)
         self.hero_box.pack(side="left", padx=6)
-        ttk.Label(top, text="Voice of file").pack(side="left", padx=(12, 0))
+        ttk.Label(top, text="Default TTS").pack(side="left", padx=(12, 0))
         self.voice_box = ttk.Combobox(top, state="readonly", width=32)
         self.voice_box.pack(side="left", padx=6)
         self.voice_box.bind("<<ComboboxSelected>>", lambda event: self.change_voice())
 
-        self.mute_button = ttk.Button(top, text="Mute", command=self.mute)
+        self.mute_button = self.icon_button(top, "Mute", self.mute)
         self.mute_button.pack(side="right")
 
         bottom = ttk.Frame(self, padding=(12, 10))
         bottom.pack(side="bottom", fill="x")
         for text, command in [("Add", self.add), ("Edit", self.edit), ("Duplicate", self.duplicate), ("Delete", self.delete)]:
-            ttk.Button(bottom, text=text, command=command).pack(side="left", padx=(0, 6))
-        self.toggle_button = ttk.Button(bottom, text="Disable", command=self.toggle)
-        self.toggle_button.pack(side="left")
-        self.undo_button = ttk.Button(bottom, text="Undo", command=self.undo)
+            self.icon_button(bottom, text, command).pack(side="left", padx=(0, 6))
+        self.undo_button = self.icon_button(bottom, "Undo", self.undo)
         self.undo_button.pack(side="left", padx=(12, 6))
-        self.redo_button = ttk.Button(bottom, text="Redo", command=self.redo)
+        self.redo_button = self.icon_button(bottom, "Redo", self.redo)
         self.redo_button.pack(side="left")
         self.bind("<Control-z>", lambda event: self.undo())
         self.bind("<Control-y>", lambda event: self.redo())
-        self.save_button = ttk.Button(bottom, text="Save and apply", style="Gold.TButton", command=self.save)
+        self.save_button = self.icon_button(bottom, "Save and apply", self.save, "Gold.TButton")
         self.save_button.pack(side="left", padx=(12, 0))
         self.status = ttk.Label(bottom, foreground=theme.RED)
         self.status.pack(side="right")
 
         middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(middle, columns=COLUMNS, show="tree headings", selectmode="browse")
+        self.table = ttk.Treeview(middle, columns=COLUMNS, displaycolumns=SHOWN, show="tree headings", selectmode="browse")
         self.checked = tk.PhotoImage(file=CHECKED)
         self.unchecked = tk.PhotoImage(file=UNCHECKED)
+        self.mixed = tk.PhotoImage(file=MIXED)
+        self.table.heading("#0", image=self.checked, command=self.toggle_all)
         self.table.column("#0", width=42, minwidth=42, stretch=False)  # checkbox
-        for name, width in zip(COLUMNS, WIDTHS):
+        for name, width in WIDTHS.items():
             self.table.heading(name, text=name, anchor="w")
             self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
         bar = ttk.Scrollbar(middle, command=self.table.yview)
@@ -370,9 +388,9 @@ class Window(tk.Tk):
         theme.add_glow(self.table)
         self.table.tag_configure("stripe", background=theme.STRIPE)
         self.table.tag_configure("bad", foreground=theme.RED)
-        self.table.tag_configure("disabled", foreground=theme.DIM)
-        self.table.bind("<<TreeviewSelect>>", lambda event: self.show_toggle())
-        self.selected_light = 0  # glow of the selected row
+        self.table.tag_configure("disabled", foreground=theme.FAINT)
+        self.table.tag_configure("ended", foreground=theme.FAINT)
+        self.selected_look = (0, False)  # glow and dim text of the selected row
         self.glowing = {}  # line number -> time when the rule played
         self.table.bind("<Button-1>", self.click)
         self.table.bind("<Double-1>", lambda event: self.click(event) or self.table.identify_row(event.y) and self.edit())
@@ -390,6 +408,20 @@ class Window(tk.Tk):
         self.animate()
         theme.dark_title(self)
         self.deiconify()
+
+    def icon_button(self, parent, name, command, style="Icon.TButton"):
+        """Button with an icon. The text shows only as a tip under the mouse."""
+        if not self.icons:
+            sheet = tk.PhotoImage(master=self, file=ICONS)
+            for column, icon in enumerate(ICON_NAMES):
+                pictures = [tk.PhotoImage(master=self, width=ICON_SIZE, height=ICON_SIZE) for row in range(3)]
+                for row, picture in enumerate(pictures):
+                    self.copy_picture(sheet, column, row, ICON_SIZE, ICON_SIZE, picture)
+                normal, dim, dark = pictures
+                self.icons[icon] = (dark if icon in ["Save and apply", "OK"] else normal, "disabled", dim)
+        button = ttk.Button(parent, text=name, image=self.icons[name], compound="image", style=style, command=command)
+        theme.Tip(button, {"Undo": "Undo (Ctrl+Z)", "Redo": "Redo (Ctrl+Y)"}.get(name, ""))
+        return button
 
     def show_bar(self, bar, first, last):
         """Show a scrollbar only if there is something to scroll."""
@@ -462,9 +494,11 @@ class Window(tk.Tk):
             else:
                 del self.glowing[number]
             self.table.item(str(number), tags=tags)
-        if selected_light != self.selected_light:
-            self.selected_light = selected_light
-            theme.color_selected(ttk.Style(self), selected_light)
+        tags = self.table.item(self.table.selection()[0], "tags") if self.table.selection() else []
+        look = (selected_light, "disabled" in tags or "ended" in tags)
+        if look != self.selected_look:
+            self.selected_look = look
+            theme.color_selected(ttk.Style(self), *look)
 
     def animate(self):
         """Ten times per second: glow of the rules, and the outer ring of the clock.
@@ -499,6 +533,7 @@ class Window(tk.Tk):
         editing = self.edit_window and self.edit_window.winfo_exists()
         if not self.changed and not editing:  # never throw away unsaved work
             self.load_file()
+        self.show_ended()
         self.after(500, self.update_window)
 
     def choose_hero(self, name):
@@ -548,11 +583,14 @@ class Window(tk.Tk):
                 tags = [] if self.read_rule(self.file.lines[number]) else ["bad"]
             if i % 2:
                 tags.append("stripe")
+            cells = cells[:6] + [voice_name(cells[6])]
             box = self.unchecked if number in self.file.disabled else self.checked
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
-        self.show_toggle()
+        off = len(self.file.disabled)
+        self.table.heading("#0", image=self.checked if not off else self.unchecked if off == len(self.file.rows) else self.mixed)
+        self.show_ended()
         voices = voice_list()
         self.voice_box["values"] = voices[1:]
         voice = self.file.voice()
@@ -600,10 +638,18 @@ class Window(tk.Tk):
             self.edit_window = EditWindow(self, "Edit rule", self.file.rows[number],
                                           lambda cells: self.change(self.file.edit, number, cells))
 
-    def show_toggle(self):
-        """Text of the button fits the selected row."""
-        disabled = self.file and self.selected() in self.file.disabled
-        self.toggle_button["text"] = "Enable" if disabled else "Disable"
+    def show_ended(self):
+        """Dim the rules that will not play again in this match."""
+        for row in self.table.get_children():
+            rule = self.read_rule(self.file.lines[int(row)]) if self.file else None
+            tags = list(self.table.item(row, "tags"))
+            ended = bool(rule) and app.is_ended(rule, app.state["clock"])
+            if ended != ("ended" in tags):
+                self.table.item(row, tags=tags + ["ended"] if ended else [tag for tag in tags if tag != "ended"])
+
+    def toggle_all(self):
+        if self.file and self.file.rows:
+            self.change(self.file.toggle_all)
 
     def toggle(self):
         number = self.selected()
@@ -614,7 +660,8 @@ class Window(tk.Tk):
         """Works at once, for all sounds and speech. Reminders missed while muted are not played later."""
         app.state["muted"] = not app.state["muted"]
         self.mute_button["text"] = "Unmute" if app.state["muted"] else "Mute"
-        self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "TButton"
+        self.mute_button["image"] = self.icons[self.mute_button["text"]]
+        self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "Icon.TButton"
 
     def duplicate(self):
         number = self.selected()

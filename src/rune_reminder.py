@@ -118,6 +118,16 @@ def check(clock):
     return f"Clock is {clock} seconds." if is_due("start", 0, clock) else ""
 
 
+def is_ended(reminder, clock):
+    """True if this rule will not play again in this match."""
+    if clock is None or clock < reminder["start"]:
+        return False
+    if not reminder["interval"]:  # only once
+        return clock > reminder["start"]
+    times = (clock - reminder["start"]) // reminder["interval"] + 1
+    return clock > reminder["end"] or reminder["start"] + times * reminder["interval"] > reminder["end"]
+
+
 def run_reminders(clock):
     """Beep or speak every reminder from the file that is due now."""
     for reminder in reminders:

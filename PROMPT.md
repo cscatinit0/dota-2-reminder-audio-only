@@ -119,19 +119,22 @@ When it runs again, old voices keep their id and new voices get the next free id
 
 ## Window
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
-- Top: hero combobox, voice of the file, and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
+- Top: hero combobox, "Default TTS" (the `TTS:` line of the file), and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
 - Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
 - Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). White digits with a teal glow like the clock hands, from pictures, because tkinter can not blur. Sun or moon beside it: night if `nightstalker_night` is true or `daytime` is false in Dota's `map` data, never count minutes, because some heroes change day and night. The hands of the drawn clock show the PC time, its outer ring turns slowly.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
-- Bottom: Add, Edit, Duplicate, Delete, Enable / Disable, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
+- Bottom: Add, Edit, Duplicate, Delete, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
 - Double click = edit, Delete key = delete.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
-- One line is called a rule. Each rule has a checkbox on the left, click or Space key: on / off, same as the Enable / Disable button.
+- All buttons show only an icon, the name shows as a tip under the mouse.
+- Columns in the window: checkbox, reminder, start, interval, end, count, TTS, reading speed. The file keeps its own order. TTS shows id and name of the voice.
+- One line is called a rule. Each rule has a checkbox on the left, click or Space key: on / off. The checkbox in the header turns all rules on, or all off if all are on. It shows a line if only some are on.
+- Dim the rules that are off, and rules that will not play again in this match.
 - When a rule plays, its row glows gold and fades out in 4 seconds, also if it is selected or the app is muted.
-- Enable / Disable turns the selected row off by putting `//` in front of it in the file, and on again. Disabled rows are gray in the table, other comments are not shown. The button text fits the selected row.
+- The checkbox turns a row off by putting `//` in front of it in the file, and on again. Other comments are not shown in the table.
 - Duplicate puts a copy below the selected row and selects it. Rows that differ in any column all play.
-- Undo and Redo (also Ctrl+Z, Ctrl+Y): for add, edit, duplicate, delete, enable, disable and voice of the file. History stays after saving, and is cleared when another hero is chosen or the file changed in another program.
+- Undo and Redo (also Ctrl+Z, Ctrl+Y): for add, edit, duplicate, delete, enable, disable and default TTS. History stays after saving, and is cleared when another hero is chosen or the file changed in another program.
 - Hero without a file: show a copy of `default.txt`. Save makes the file of this hero.
 - Add and Edit open a small window in the middle of the main window, with one field for each column and an OK button. `count` is a number control. Text without quotes gets quotes, except beep and ping. Wrong value: show an error.
 - The window only edits the text files, and keeps comments, empty lines and all other rows as they are. Save to a temp file, then replace the old file.

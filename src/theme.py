@@ -1,5 +1,6 @@
 """Colors and style of the window: night blue, teal and gold, like Oracle."""
 import ctypes
+import tkinter as tk
 from tkinter import ttk
 
 BACK = "#0c1522"      # window
@@ -7,7 +8,8 @@ PANEL = "#111f30"     # table, fields
 STRIPE = "#15263a"    # every second row
 LINE = "#26405a"      # borders
 TEXT = "#dce8ea"
-DIM = "#7f95a5"       # help, disabled rows
+DIM = "#7f95a5"       # help
+FAINT = "#546879"     # disabled and ended rules
 GOLD = "#dcb765"
 TEAL = "#63dfe4"
 SELECTED = "#1d5563"
@@ -30,9 +32,10 @@ def use(window):
 
     style.configure("TButton", background=STRIPE, lightcolor=STRIPE, darkcolor=STRIPE, padding=(12, 5), width=0)
     add_colors(style, "TButton", "#1f3b52", TEXT)
-    style.configure("Gold.TButton", background=GOLD, foreground=BACK, bordercolor=GOLD, lightcolor=GOLD, darkcolor=GOLD)
+    style.configure("Icon.TButton", padding=(9, 6))
+    style.configure("Gold.TButton", padding=(9, 6), background=GOLD, foreground=BACK, bordercolor=GOLD, lightcolor=GOLD, darkcolor=GOLD)
     add_colors(style, "Gold.TButton", "#f0d28a", BACK)
-    style.configure("Red.TButton", background="#5a2730", bordercolor=RED, lightcolor="#5a2730", darkcolor="#5a2730")
+    style.configure("Red.TButton", padding=(9, 6), background="#5a2730", bordercolor=RED, lightcolor="#5a2730", darkcolor="#5a2730")
     add_colors(style, "Red.TButton", "#74323d", TEXT)
 
     for name in ["TCombobox", "TSpinbox", "TEntry"]:
@@ -72,10 +75,10 @@ def mix(color, other, part):
     return "#" + "".join(f"{round(a + (b - a) * part):02x}" for a, b in pairs)
 
 
-def color_selected(style, light):
-    """The selected row has its own color, so it needs its own glow. light: 0 = normal, 1 = full."""
+def color_selected(style, light, dim=False):
+    """The selected row has its own colors, so it needs its own glow and dim text. light: 0 = normal, 1 = full."""
     style.map("Treeview", background=[("selected", mix(SELECTED, GOLD, light))],
-              foreground=[("selected", mix("#ffffff", BACK, min(1, light * 1.6)))])
+              foreground=[("selected", mix("#8fa9b3" if dim else "#ffffff", BACK, min(1, light * 1.6)))])
 
 
 def add_glow(table):
@@ -84,6 +87,37 @@ def add_glow(table):
     for step in range(GLOW_STEPS + 1):
         part = step / GLOW_STEPS
         table.tag_configure(f"glow{step}", background=mix(PANEL, GOLD, part), foreground=mix(TEXT, BACK, min(1, part * 1.6)))
+
+
+class Tip:
+    """Small text under a button while the mouse is on it, because the buttons show only icons."""
+
+    def __init__(self, button, text=""):
+        self.button = button
+        self.text = text  # empty = text of the button
+        self.window = self.timer = None
+        button.bind("<Enter>", self.wait, add=True)
+        button.bind("<Leave>", self.hide, add=True)
+        button.bind("<ButtonPress>", self.hide, add=True)
+
+    def wait(self, event=None):
+        self.hide()
+        self.timer = self.button.after(400, self.show)
+
+    def show(self):
+        self.window = tk.Toplevel(self.button, background=GOLD)
+        self.window.overrideredirect(True)
+        tk.Label(self.window, text=self.text or self.button["text"], background=PANEL, foreground=TEXT, font=("Segoe UI", 9), padx=7, pady=3).pack(padx=1, pady=1)
+        self.window.update_idletasks()
+        x = min(self.button.winfo_rootx(), self.button.winfo_toplevel().winfo_rootx() + self.button.winfo_toplevel().winfo_width() - self.window.winfo_reqwidth())
+        self.window.geometry(f"+{x}+{self.button.winfo_rooty() + self.button.winfo_height() + 4}")
+
+    def hide(self, event=None):
+        if self.timer:
+            self.button.after_cancel(self.timer)
+        if self.window:
+            self.window.destroy()
+        self.window = self.timer = None
 
 
 def dark_title(window):

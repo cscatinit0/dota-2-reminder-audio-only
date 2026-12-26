@@ -5,8 +5,8 @@ Windows only, Python standard library only, no pip packages (PyInstaller only to
 
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
-- `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose voice, show the clock. Starts the server of `rune_reminder.py`.
-- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. `src/ring.png`: 30 steps of the turning outer ring. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. `src/digits.png`: glowing Consolas digits of the game clock. `src/sun.png`, `src/moon.png`: day and night. All are also inside the exe.
+- `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose default TTS, show the clock. Starts the server of `rune_reminder.py`.
+- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. `src/ring.png`: 30 steps of the turning outer ring. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. `src/digits.png`: glowing Consolas digits of the game clock. `src/sun.png`, `src/moon.png`: day and night. `src/icons.png`: icons of the buttons, `src/mixed.png`: box in the header if only some rules are on. All are also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
@@ -24,7 +24,9 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - One reminder line is called a rule.
 - Sun or moon beside the game clock comes from Dota (`daytime`, `nightstalker_night` in `map`). Never count minutes for it: Night Stalker, Luna, Phoenix and Dawnbreaker change day and night. Not tested yet: if Dota sends Dawnbreaker's 6 seconds of day in `daytime`.
 - A rule that plays glows gold in the table for 4 seconds: `rune_reminder.py` puts it in the list `fired`, `gui.py` takes it out. It glows also while muted.
-- The checkbox of a rule does the same as Disable / Enable. It needs "Save and apply", like all changes.
+- The checkbox of a rule turns it on or off, the box in the header does it for all. It needs "Save and apply", like all changes.
+- Disabled rules and rules that will not play again in this match (`is_ended`) are dim.
+- The table shows the columns in another order than the file (`SHOWN` and `COLUMNS` in `gui.py`), and calls the `voice` column TTS. The file format did not change.
 - Dota sends only `map` (clock, match id, game state). The user chooses the hero in the window.
 - File name is the hero name in small letters, with `_` for spaces: Shadow Fiend is `shadow_fiend.txt`.
 - No hero file: `default.txt` is used. The first save in the window makes the hero file as a copy of it.

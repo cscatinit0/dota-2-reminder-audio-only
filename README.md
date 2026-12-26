@@ -43,10 +43,13 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 - After changing the Python code, run `build.bat` again.
 
 ## Edit reminders in the window
+The buttons show only icons. Keep the mouse on a button to see its name.
+
 - **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
-- **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key and the **Disable** / **Enable** button do the same for the selected rule. Rules that are off are gray.
+- **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key does the same for the selected rule. The checkbox at the top turns all rules on or off.
+- Rules that are off, and rules that will not play again in this match, are dim.
 - **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
-- **Voice of file**: voice for all rows without their own voice.
+- **Default TTS**: voice for all rows without their own TTS.
 - **Save and apply**: saves the file. The app uses it at once, no restart.
 
 A hero without its own file uses `default.txt`. The first "Save and apply" makes a file for this hero.
@@ -62,7 +65,9 @@ Drag the line between two column names to resize a column.
 | interval | play again after this time | play once |
 | reading speed | `x1.5`, `x2`, `x3` | x1 |
 | count | how many times in a row, 1 to 20 | 1 |
-| voice | id from `TTS_options.txt` | voice of file |
+| TTS | voice, id from `TTS_options.txt`. In the file this column is `voice` | default TTS |
+
+The window shows the columns in another order than the file.
 
 Example: speak "ping runes" every 2 minutes, two times faster:
 
@@ -85,7 +90,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 
 - In these files, spoken text needs quotes. `beep` and `ping` without quotes are sounds.
 - `//` in front of a row disables this reminder.
-- `TTS:` is the voice of the file, an id from `TTS_options.txt`.
+- `TTS:` is the default TTS of the file, an id from `TTS_options.txt`.
 
 ## Voices
 Add voices in Windows Settings > Time & Language > Speech, then run `tts_options.bat` again. Old ids stay the same.
