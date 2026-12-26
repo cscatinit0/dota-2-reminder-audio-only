@@ -7,6 +7,8 @@ You choose your hero in a small window and edit the reminders there, also during
 
 It only reads the game clock that Dota sends (Game State Integration). It does not read the screen or change the game.
 
+![The app during a match: rules that just played glow gold](screenshots/match.png)
+
 ## You need
 - Windows
 - [Python 3](https://www.python.org/downloads/), tick "Add python.exe to PATH" when you install it
@@ -44,6 +46,8 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 - After changing the Python code, run `build.bat` again.
 
 ## Edit reminders in the window
+![One click on a cell opens it](screenshots/edit.png)
+
 The buttons show only icons. Keep the mouse on a button to see its name.
 
 - **Edit**: click a cell. Enter = ready, Tab = next cell, Escape = cancel.

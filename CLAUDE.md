@@ -19,7 +19,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `src/exe.spec`: settings of PyInstaller. It leaves out files that the app never uses, because the exe unpacks itself at every start.
 - `icon.ico`: icon of the window and the exe, own drawing: orrery like the one of Oracle, moon crescent at the bottom left of the sun, outer ring with red gems. The gap at the top of the ring belongs to the design, it is not broken. After changing it, run `build.bat`.
 - `icon.svg`: animated version of the icon for browsers and the README. Tkinter can not show SVG, so the app uses the pictures in `src`.
-- `README.md`: how to use the app, for users.
+- `README.md`: how to use the app, for users. `screenshots`: its pictures.
 
 ## How it works
 - One reminder line is called a rule.
