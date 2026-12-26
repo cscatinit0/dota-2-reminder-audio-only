@@ -1,0 +1,47 @@
+# Dota 2 audio reminder
+
+Reads the game clock from Dota 2 and plays audio reminders. A window edits the reminders. No overlay, no screen reading.
+Windows only, Python standard library only, no pip packages.
+
+## Files
+- `gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete reminders, choose voice, show the clock. Starts the server of `rune_reminder.py`.
+- `rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
+- `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
+- `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
+- `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `tts_options.py` to fill it, old ids stay the same.
+- `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms. `setup.py` copies it to the Dota folder.
+- `setup.bat`: runs `setup.py` (Dota config, launch option check, autostart).
+- `start.bat`: runs `gui.py`.
+
+## How it works
+- Dota sends only `map` (clock, match id, game state). The user chooses the hero in the window.
+- File name is the hero name in small letters, with `_` for spaces: Shadow Fiend is `shadow_fiend.txt`.
+- No hero file: `default.txt` is used. The first save in the window makes the hero file as a copy of it.
+- File is loaded at match start or when another hero is chosen. A changed file is loaded again with the next Dota data, no restart.
+- Changes in the window are kept in the table until "Save and apply" writes the file. Undo and Redo (Ctrl+Z, Ctrl+Y) also work after saving, until another hero is chosen.
+- `gui.py` only edits the text files. It keeps comments and other lines as they are.
+- Closing the window stops the app.
+- Restart Dota after changing the config.
+- "Clock is 0 seconds." at 0:00 is in the code, to check sync. All other reminders are in the files.
+
+## Reminder file format
+```
+// comment
+/* comment block */
+TTS: 1
+
+reminder     | start | end | interval  | reading speed | count | voice |
+beep         | 00:00 | inf | 00:15     |               |       |       |
+"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+```
+- Without quotes = sound: `beep` or `ping`. In quotes = voice only, even if the text has beep or ping.
+- Empty start = 00:00, end = inf, interval = once, speed = x1, count = 1.
+- `count`: how many times in a row the text or sound plays each time, 1 to 20.
+- Bad line is skipped, and the app says so.
+- `TTS:` is the voice of the whole file: id from `TTS_options.txt` or full voice name. Wrong name = Windows default voice.
+- Speech uses PowerShell 7 (`pwsh`) if installed, else Windows PowerShell, which finds fewer voices.
+- `voice` is the voice id of one row. Empty = voice of the `TTS:` line. Unknown id = bad line.
+
+## Rules
+- Simple code, basic features.
+- Do not change reminder lines in `reminders/` unless the user asks.
