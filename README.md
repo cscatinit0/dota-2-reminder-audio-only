@@ -98,5 +98,6 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - `setup.bat`: installs the Dota config
 - `tts_options.bat`: fills `TTS_options.txt`
 - `reminders`: reminder files
+- `icon.ico`: icon of the app
 - `heroes.txt`: names in the hero list
 - `src`: Python code

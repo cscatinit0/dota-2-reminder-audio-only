@@ -1,4 +1,5 @@
 """Window of the app. Run start.pyw. Edits the files in the reminders folder, the app reloads them itself."""
+import ctypes
 import os
 import re
 import sys
@@ -258,6 +259,7 @@ class Window(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Dota 2 reminders")
+        self.set_icon()
         self.geometry("1020x420")
         self.file = None
         self.file_time = None  # (file on disk, its last change) that the table shows
@@ -321,6 +323,15 @@ class Window(tk.Tk):
         self.hero_box.set(self.hero_box.chosen)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.update_window()
+
+    def set_icon(self):
+        """Icon of all windows and the taskbar. The .exe has the icon inside."""
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Dota2Reminder")  # not the Python icon in the taskbar
+        icon = sys.executable if getattr(sys, "frozen", False) else str(app.ROOT / "icon.ico")
+        try:
+            self.iconbitmap(default=icon)
+        except tk.TclError:  # icon file is missing
+            pass
 
     def update_window(self):
         """Every half second: show the clock, and changes made in another editor."""

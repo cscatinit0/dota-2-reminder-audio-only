@@ -15,6 +15,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder with PyInstaller, installed only in `build/venv`. The exe reads reminders and settings next to it. `build` and the exe are not in git.
+- `icon.ico`: icon of the window and the exe, own drawing in the style of Oracle's False Promise. After changing it, run `build.bat`.
 - `README.md`: how to use the app, for users.
 
 ## How it works
