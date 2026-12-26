@@ -23,7 +23,8 @@ last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
 state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False}
-sync = {"clock": 0, "time": 0, "heard": 0, "runs": False}  # exact clock at a PC time, last data of Dota, False = paused
+sync = {"clock": 0, "time": 0, "heard": 0, "runs": False, "old": False}
+# exact clock at a PC time, time of last data, False = paused, True = last data was too old
 lock = threading.RLock()     # Dota data and run_clock() never work at the same time
 new_data = threading.Event()
 fired = []  # rules that just played, the window takes them out and lets them glow
@@ -228,8 +229,7 @@ def set_clock(clock, paused):
     exact = exact_clock()
     if paused or state["clock"] is None or not clock <= exact < clock + 1.3:
         exact = clock
-    now = time.monotonic()
-    sync.update(clock=exact, time=now, heard=now, runs=not paused)
+    sync.update(clock=exact, time=time.monotonic(), runs=not paused)
 
 
 def next_second():
@@ -284,6 +284,12 @@ def read_data(data):
 
     clock = game.get("clock_time", 0)
     match = str(game.get("matchid") or "0")
+    # after 11 seconds of silence Dota first sends an old clock: ignore it. If the next one is behind too, it is right
+    sync["heard"] = time.monotonic()
+    behind = state["clock"] is not None and match == last_match and not game.get("paused") and clock < exact_clock() - 1.3
+    sync["old"] = behind and not sync["old"]
+    if sync["old"]:
+        return
     if match != last_match:  # same id after disconnect: keep everything
         said.clear()
         last_match = match

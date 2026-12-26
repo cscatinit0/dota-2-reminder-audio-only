@@ -85,7 +85,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 - Bad row (bad time, unknown id, unknown word without quotes): skip it, print it, and say "oracle reminders have a bad line."
 
 ## Timing
-- Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. Stop it while `map.paused` is true. No data for 45 seconds: no match.
+- Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. The first message after such a hole has an old clock: ignore a clock that is behind, unless the next one is behind too. Stop it while `map.paused` is true. No data for 45 seconds: no match.
 - Every reminder plays once per due time. Remember what was already played.
 - The clock can jump: speech can be up to 5 seconds late, a sound only 2 seconds. Later than that: skip it.
 - New match id: forget what was played. Same id after a disconnect: keep it.
