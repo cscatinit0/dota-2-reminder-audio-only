@@ -131,9 +131,9 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 - Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn orrery, day sky with clouds or night sky with stars like in the game (night if no match), hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). White digits with a teal glow, from pictures, because tkinter can not blur. Sun or moon beside it: night if `nightstalker_night` is true or `daytime` is false in Dota's `map` data, never count minutes, because some heroes change day and night. The planets of the orrery move and show hour, minute and second of the PC time.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
-- Bottom: Add, Edit, Duplicate, Delete, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
-- Edit in the table: double click on a cell, the pencil at the end of the row, or Enter opens a field over the cell: Enter = ready, Tab = next cell, Escape = cancel. Show a short hint at the bottom right, in red if the value is wrong. `count` is a number control, reminder, end, TTS and speed have a list.
-- Bin at the end of each row, or Delete key = delete. Rows can be dragged to another place, a gold line shows where.
+- Bottom: Add, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
+- Edit in the table: one click on a cell, or Enter, opens a field over the cell: Enter = ready, Tab = next cell, Escape = cancel. Show a short hint at the bottom right, in red if the value is wrong. `count` is a number control, reminder, end, TTS and speed have a list.
+- Icons at the end of each row: duplicate and delete, delete turns red under the mouse. The Delete key works too. Ask before deleting. Rows can be dragged to another place, a gold line shows where.
 - Add makes an empty rule below the selected one and opens its text. A rule without text is always disabled, it turns on when it gets a text.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
 - All buttons show only an icon, the name shows as a tip under the mouse.

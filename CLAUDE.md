@@ -38,7 +38,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - Changes in the window are kept in the table until "Save and apply" writes the file. Undo and Redo (Ctrl+Z, Ctrl+Y) also work after saving, until another hero is chosen.
 - `gui.py` only edits the text files. It keeps comments and other lines as they are.
 - A disabled reminder is a row with `//` in front and at least 6 `|`, so other comments are not shown. The window shows it in gray.
-- Cells are edited in the table: double click, pencil or Enter opens a field over the cell (`editor`). Bin = delete. Rows can be dragged.
+- Cells are edited in the table: one click or Enter opens a field over the cell (`editor`). Rows can be dragged. Duplicate and Delete are icons on a canvas beside the table (`row_icons`), because a ttk table can not show pictures there. Delete asks first.
 - Add makes a row without text below the selected one. A row without text is always disabled, it turns on when it gets a text.
 - Mute silences everything at once and is not saved.
 - Closing the window stops the app.

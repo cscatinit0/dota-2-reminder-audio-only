@@ -27,8 +27,8 @@ DIGIT_WIDTH, DIGIT_HEIGHT = 48, 68             # one digit with its light
 DIGIT_STEP = 24                                # from one digit to the next, the light overlaps
 SUN = Path(__file__).parent / "sun.png"
 MOON = Path(__file__).parent / "moon.png"
-ICONS = Path(__file__).parent / "icons.png"    # icons of the buttons: normal, dim, dark for gold buttons
-ICON_NAMES = ["Add", "Edit", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute", "OK"]
+ICONS = Path(__file__).parent / "icons.png"    # icons of the buttons: normal, dim, dark for gold buttons, red
+ICON_NAMES = ["Add", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute"]
 ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
@@ -37,8 +37,8 @@ GLOW_TIME = 4  # seconds that a rule glows after it played
 TICK = 250     # milliseconds. How often the window looks for something new to draw
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
-ROW_ICONS = {"edit": "\U0001f589", "delete": "\U0001f5d1"}  # pencil and bin at the end of each row
-WIDTHS = {"reminder": 288, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 214, "reading speed": 118, "edit": 34, "delete": 34}
+ROW_ICONS = {"Duplicate": 20, "Delete": 54}  # icons at the end of each row, and their x
+WIDTHS = {"reminder": 290, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 214, "reading speed": 118}
 HINTS = {  # shown while a cell is open
     "reminder": "text to speak, or [beep] or [ping] for a sound",
     "start": "first time, mm:ss, empty = 00:00",
@@ -279,6 +279,7 @@ class Window(tk.Tk):
         self.editor = None  # field over a cell while the user edits it
         self.drag = None    # (line number, y) of the row under the pressed mouse button
         self.icons = {}  # name -> pictures of the button
+        self.red_icons = {}
 
         self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
         self.banner.pack(fill="x")
@@ -325,8 +326,7 @@ class Window(tk.Tk):
 
         bottom = ttk.Frame(self, padding=(12, 10))
         bottom.pack(side="bottom", fill="x")
-        for text, command in [("Add", self.add), ("Edit", self.edit), ("Duplicate", self.duplicate), ("Delete", self.delete)]:
-            self.icon_button(bottom, text, command).pack(side="left", padx=(0, 6))
+        self.icon_button(bottom, "Add", self.add).pack(side="left")
         self.undo_button = self.icon_button(bottom, "Undo", self.undo)
         self.undo_button.pack(side="left", padx=(12, 6))
         self.redo_button = self.icon_button(bottom, "Redo", self.redo)
@@ -340,15 +340,15 @@ class Window(tk.Tk):
 
         middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(middle, columns=COLUMNS + list(ROW_ICONS), displaycolumns=SHOWN + list(ROW_ICONS), show="tree headings", selectmode="browse")
+        self.table = ttk.Treeview(middle, columns=COLUMNS, displaycolumns=SHOWN, show="tree headings", selectmode="browse")
         self.checked = tk.PhotoImage(file=CHECKED)
         self.unchecked = tk.PhotoImage(file=UNCHECKED)
         self.mixed = tk.PhotoImage(file=MIXED)
         self.table.heading("#0", image=self.checked, command=self.toggle_all)
         self.table.column("#0", width=42, minwidth=42, stretch=False)  # checkbox
         for name, width in WIDTHS.items():
-            self.table.heading(name, text="" if name in ROW_ICONS else name, anchor="w")
-            self.table.column(name, width=width, minwidth=30, stretch=False)  # free to resize
+            self.table.heading(name, text=name, anchor="w")
+            self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
         bar = ttk.Scrollbar(middle, command=self.table.yview)
         wide_bar = ttk.Scrollbar(middle, orient="horizontal", command=self.table.xview)
         self.table.configure(yscrollcommand=lambda *place: self.show_bar(bar, *place),
@@ -356,7 +356,16 @@ class Window(tk.Tk):
         middle.rowconfigure(0, weight=1)
         middle.columnconfigure(0, weight=1)
         self.table.grid(row=0, column=0, sticky="nsew")
-        bar.grid(row=0, column=1, sticky="ns")
+        # a table can not show pictures at the end of a row, so they are on a canvas beside it
+        self.row_icons = tk.Canvas(middle, width=74, background=theme.PANEL, highlightthickness=0)
+        self.row_icons.grid(row=0, column=1, sticky="ns")
+        self.row_icons.bind("<Motion>", self.point_icon)
+        self.row_icons.bind("<Leave>", self.point_icon)
+        self.row_icons.bind("<Button-1>", self.click_icon)
+        self.row_icons.bind("<Configure>", lambda event: self.draw_icons())
+        self.row_icons.bind("<MouseWheel>", lambda event: self.table.yview_scroll(-1 if event.delta > 0 else 1, "units"))
+        self.pointed = ("", "")  # row and icon under the mouse
+        bar.grid(row=0, column=2, sticky="ns")
         wide_bar.grid(row=1, column=0, sticky="ew")
         theme.add_row_colors(self.table)
         self.glowing = {}  # line number -> time when the rule played
@@ -367,7 +376,6 @@ class Window(tk.Tk):
         self.table.bind("<Button-1>", self.click)
         self.table.bind("<B1-Motion>", self.drag_row)
         self.table.bind("<ButtonRelease-1>", self.drop_row)
-        self.table.bind("<Double-1>", self.double_click)
         self.table.bind("<Return>", lambda event: self.edit())
         self.table.bind("<space>", lambda event: self.toggle())
         self.table.bind("<Delete>", lambda event: self.delete())
@@ -390,11 +398,11 @@ class Window(tk.Tk):
         if not self.icons:
             sheet = tk.PhotoImage(master=self, file=ICONS)
             for column, icon in enumerate(ICON_NAMES):
-                pictures = [tk.PhotoImage(master=self, width=ICON_SIZE, height=ICON_SIZE) for row in range(3)]
+                pictures = [tk.PhotoImage(master=self, width=ICON_SIZE, height=ICON_SIZE) for row in range(4)]
                 for row, picture in enumerate(pictures):
                     self.copy_picture(sheet, column, row, ICON_SIZE, ICON_SIZE, picture)
-                normal, dim, dark = pictures
-                self.icons[icon] = (dark if icon in ["Save and apply", "OK"] else normal, "disabled", dim)
+                normal, dim, dark, self.red_icons[icon] = pictures
+                self.icons[icon] = (dark if icon == "Save and apply" else normal, "disabled", dim)
         button = ttk.Button(parent, text=name, image=self.icons[name], compound="image", style=style, command=command)
         theme.Tip(button, {"Undo": "Undo (Ctrl+Z)", "Redo": "Redo (Ctrl+Y)"}.get(name, ""))
         return button
@@ -402,6 +410,7 @@ class Window(tk.Tk):
     def show_bar(self, bar, first, last):
         """Show a scrollbar only if there is something to scroll."""
         self.after_idle(self.place_editor)
+        self.after_idle(self.draw_icons)
         bar.set(first, last)
         if float(first) <= 0 and float(last) >= 1:
             bar.grid_remove()
@@ -487,14 +496,57 @@ class Window(tk.Tk):
             self.banner.itemconfigure(self.file_text, fill=theme.TEXT if day else theme.DIM)
             self.banner.itemconfigure(self.day_icon, image={True: self.sun, False: self.moon, None: ""}[day])
 
+    def draw_icons(self):
+        """Icons beside all rows that are visible now, with the color of their row."""
+        self.row_icons.delete("all")
+        width = self.row_icons.winfo_width()
+        for row in self.table.get_children():
+            box = self.table.bbox(row)
+            if box:
+                self.row_icons.create_rectangle(0, box[1], width, box[1] + box[3], width=0, tags=("back", f"row{row}"))
+                for name, x in ROW_ICONS.items():
+                    picture = self.red_icons[name] if self.pointed == (row, name) and name == "Delete" else self.icons[name][0]
+                    self.row_icons.create_image(x, box[1] + box[3] // 2, image=picture)
+                self.color_icons(row)
+        self.row_icons.create_rectangle(0, 0, width, 34, width=0, fill=theme.BACK)  # beside the header
+        self.row_icons.create_line(0, 34, width, 34, fill=theme.LINE)
+
+    def color_icons(self, row):
+        tags = self.table.item(row, "tags")
+        tag = next((tag for kind in ["glow", "selected", "stripe"] for tag in tags if tag.startswith(kind)), None)
+        self.row_icons.itemconfigure(f"row{row}", fill=self.table.tag_configure(tag, "background") if tag else theme.PANEL)
+
+    def point_icon(self, event):
+        """Mouse over an icon: show its name, and the bin in red."""
+        row = self.table.identify_row(event.y) if event.y > 34 else ""
+        name = next((name for name, x in ROW_ICONS.items() if abs(event.x - x) < 16), "")
+        pointed = (row, name) if row and name and str(event.type) != "Leave" else ("", "")
+        if pointed != self.pointed:
+            self.pointed = pointed
+            self.row_icons["cursor"] = "hand2" if pointed[0] else ""
+            self.draw_icons()
+            if not self.editor:
+                self.show_status(hint=pointed[1])
+
+    def click_icon(self, event):
+        if not self.finish_edit():
+            return "break"  # wrong value, stay in the cell
+        self.point_icon(event)
+        row, name = self.pointed
+        if row:
+            self.table.selection_set(row)
+            self.table.focus_set()
+            self.delete() if name == "Delete" else self.duplicate()
+        return "break"
+
     def cell_at(self, event):
         """(row, column name) under the mouse. The checkbox is the column "#0"."""
         column = int(self.table.identify_column(event.x)[1:] or 0)
-        names = ["#0"] + SHOWN + list(ROW_ICONS)
+        names = ["#0"] + SHOWN
         return self.table.identify_row(event.y), names[column] if column < len(names) else ""
 
     def click(self, event):
-        """Checkbox: rule on or off. Pencil: edit. Bin: delete. Other cells: a row can be dragged."""
+        """Checkbox: rule on or off. Other cells: the row can be dragged, or the cell opens when the button is released."""
         self.drag = None
         if self.editor and not self.finish_edit():
             return "break"  # wrong value, stay in the cell
@@ -505,22 +557,9 @@ class Window(tk.Tk):
         self.table.focus_set()
         if column == "#0":
             self.toggle()
-        elif column == "edit":
-            self.edit()
-        elif column == "delete":
-            self.delete()
-        else:
-            self.drag = int(row), event.y
-            return None
-        return "break"
-
-    def double_click(self, event):
-        row, column = self.cell_at(event)
-        if row and column in SHOWN:
-            self.drag = None
-            self.edit(column)
             return "break"
-        return self.click(event)  # fast clicks on a checkbox
+        self.drag = int(row), event.y
+        return None
 
     def drop_place(self, y):
         """(line number, y of the gold line) where a row goes if the mouse button is released here."""
@@ -545,6 +584,10 @@ class Window(tk.Tk):
             if place not in [number, rows[rows.index(number) + 1]]:  # not the same place
                 self.change(self.file.move, number, place)
                 self.select(place - (place > number))
+        elif self.drag:  # a click without dragging
+            row, column = self.cell_at(event)
+            if row == str(self.drag[0]) and column in SHOWN:
+                self.edit(column)
         self.drag = None
         self.drop_line.place_forget()
         self.table["cursor"] = ""
@@ -569,6 +612,7 @@ class Window(tk.Tk):
         new = [item for item in old if not item.startswith(kind)] + ([tag] if tag else [])
         if new != old:
             self.table.item(number, tags=new)
+            self.color_icons(number)
 
     def copy_picture(self, sheet, column, row, width, height, target):
         """Copy one small picture out of a sheet."""
@@ -609,6 +653,7 @@ class Window(tk.Tk):
     def show_file(self):
         """Fill the table."""
         self.close_editor()
+        self.after_idle(self.draw_icons)
         self.changed = bool(self.file) and self.file.lines != self.saved
         self.undo_button["state"] = "normal" if self.undo_list else "disabled"
         self.redo_button["state"] = "normal" if self.redo_list else "disabled"
@@ -628,7 +673,7 @@ class Window(tk.Tk):
                 tags = [] if self.rules[number] else ["bad"]
             if i % 2:
                 tags.append("stripe")
-            cells = cells[:6] + [voice_name(cells[6])] + list(ROW_ICONS.values())
+            cells = cells[:6] + [voice_name(cells[6])]
             box = self.unchecked if number in self.file.disabled else self.checked
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
         self.glowing = {number: start for number, start in self.glowing.items() if number in self.rules}
@@ -685,7 +730,7 @@ class Window(tk.Tk):
             self.edit()
 
     def edit(self, column="reminder"):
-        """Open one cell of the selected row. Enter = ready, Tab = next cell, Escape = cancel."""
+        """Open one cell of the selected row, one click does it. Enter = ready, Tab = next cell, Escape = cancel."""
         number = self.selected()
         if number is None:
             return
@@ -799,11 +844,12 @@ class Window(tk.Tk):
         number = self.selected()
         if number is not None:
             self.change(self.file.duplicate, number)
-            self.table.selection_set(str(number + 1))  # ready to edit the copy
+            self.select(number + 1)  # ready to edit the copy
 
     def delete(self):
         number = self.selected()
-        if number is not None:
+        if number is not None and messagebox.askyesno(
+                "Delete rule", f"Delete this rule?\n\n{self.file.rows[number][0] or '(empty)'}", default="no", parent=self):
             self.change(self.file.delete, number)
 
     def change_voice(self):

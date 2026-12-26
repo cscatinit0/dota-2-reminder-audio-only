@@ -46,9 +46,9 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 ## Edit reminders in the window
 The buttons show only icons. Keep the mouse on a button to see its name.
 
-- **Edit**: double click a cell, or click the pencil of a row. Enter = ready, Tab = next cell, Escape = cancel.
+- **Edit**: click a cell. Enter = ready, Tab = next cell, Escape = cancel.
 - **Add**: makes an empty rule below the selected one. It is off until you write its text.
-- **Delete**: click the bin of a row, or press the Delete key. **Duplicate** copies the selected rule.
+- **Duplicate**, **Delete**: click the icons at the end of a row. The Delete key works too. The app asks before it deletes.
 - **Drag** a row with the mouse to move it. Rules of the same time play one after another, top rule first.
 - **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key does the same for the selected rule. The checkbox at the top turns all rules on or off.
 - Rules that are off, and rules that will not play again in this match, are dim.
