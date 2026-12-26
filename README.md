@@ -1,3 +1,5 @@
+<img src="icon.svg" width="120" alt="">
+
 # Dota 2 audio reminder
 
 Plays beeps and speaks reminders at the right game time in Dota 2: runes, lotus, wisdom, or anything you write.
@@ -101,6 +103,6 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - `setup.bat`: installs the Dota config
 - `tts_options.bat`: fills `TTS_options.txt`
 - `reminders`: reminder files
-- `icon.ico`: icon of the app
+- `icon.ico`: icon of the app, `icon.svg`: animated version, open it in a browser
 - `heroes.txt`: names in the hero list
 - `src`: Python code

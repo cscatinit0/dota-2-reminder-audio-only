@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Dota 2 reminders">
+  <!-- Own drawing in the style of Oracle's False Promise.
+       Opened in a browser, the hands show the time of the PC. Inside a page (img) scripts do not run, there the hands turn fast. -->
+  <style>
+    .ring { stroke-dasharray: 368.5 112.16; animation: ring 6s linear infinite; }
+    .glow { animation: glow 3s ease-in-out infinite alternate; }
+    .hand { transform-origin: 512px 512px; animation: turn linear infinite; }
+    #minute { animation-duration: 12s; }
+    #hour { animation-duration: 144s; }
+    @keyframes ring { to { stroke-dashoffset: -480.66; } }
+    @keyframes glow { from { opacity: .45; } to { opacity: 1; } }
+    @keyframes turn { to { transform: rotate(360deg); } }
+  </style>
+  <defs>
+    <linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="260" y1="60" x2="760" y2="960">
+      <stop offset="0" stop-color="#ffe9a0"/><stop offset=".35" stop-color="#d6b054"/><stop offset=".7" stop-color="#8c6626"/><stop offset="1" stop-color="#5a3f18"/>
+    </linearGradient>
+    <radialGradient id="night" gradientUnits="userSpaceOnUse" cx="512" cy="540" r="740"><stop offset="0" stop-color="#127896"/><stop offset="1" stop-color="#040e26"/></radialGradient>
+    <radialGradient id="dial"><stop offset="0" stop-color="#1eaab9"/><stop offset="1" stop-color="#0b4a63"/></radialGradient>
+    <radialGradient id="light"><stop offset="0" stop-color="#5af0ff"/><stop offset=".45" stop-color="#3cdce6" stop-opacity=".45"/><stop offset="1" stop-color="#3cdce6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe896"/><stop offset="1" stop-color="#6e4e1e"/></radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="8" dy="12" stdDeviation="10" flood-color="#000810" flood-opacity=".75"/></filter>
+    <filter id="shine" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="22" result="b"/><feFlood flood-color="#5af0ff"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="150"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#night)"/>
+    <g fill="#96e1ff"><circle cx="261" cy="330" r="2" opacity=".8"/><circle cx="425" cy="510" r="3" opacity=".3"/><circle cx="88" cy="40" r="5" opacity=".7"/><circle cx="959" cy="316" r="2" opacity=".4"/><circle cx="552" cy="569" r="3" opacity=".5"/><circle cx="818" cy="196" r="2" opacity=".5"/><circle cx="239" cy="985" r="2" opacity=".8"/><circle cx="846" cy="286" r="3" opacity=".4"/><circle cx="188" cy="337" r="3" opacity=".8"/><circle cx="908" cy="769" r="3" opacity=".3"/><circle cx="885" cy="640" r="3" opacity=".8"/><circle cx="417" cy="538" r="3" opacity=".4"/><circle cx="273" cy="504" r="3" opacity=".3"/><circle cx="987" cy="977" r="3" opacity=".3"/><circle cx="950" cy="318" r="3" opacity=".7"/><circle cx="219" cy="443" r="5" opacity=".7"/><circle cx="315" cy="461" r="5" opacity=".4"/><circle cx="258" cy="332" r="3" opacity=".3"/><circle cx="103" cy="67" r="5" opacity=".8"/><circle cx="307" cy="551" r="5" opacity=".8"/><circle cx="371" cy="168" r="3" opacity=".3"/><circle cx="442" cy="955" r="3" opacity=".8"/><circle cx="667" cy="471" r="3" opacity=".4"/><circle cx="384" cy="466" r="3" opacity=".8"/><circle cx="591" cy="223" r="3" opacity=".3"/><circle cx="879" cy="83" r="3" opacity=".5"/><circle cx="803" cy="616" r="3" opacity=".3"/><circle cx="359" cy="977" r="3" opacity=".5"/><circle cx="490" cy="46" r="2" opacity=".5"/><circle cx="734" cy="104" r="3" opacity=".8"/><circle cx="711" cy="1002" r="3" opacity=".3"/><circle cx="350" cy="315" r="3" opacity=".4"/><circle cx="813" cy="687" r="5" opacity=".7"/><circle cx="716" cy="857" r="2" opacity=".5"/><circle cx="652" cy="216" r="5" opacity=".5"/><circle cx="159" cy="276" r="5" opacity=".7"/><circle cx="182" cy="359" r="2" opacity=".5"/><circle cx="65" cy="485" r="3" opacity=".5"/><circle cx="822" cy="843" r="3" opacity=".5"/><circle cx="605" cy="119" r="5" opacity=".4"/><circle cx="454" cy="958" r="3" opacity=".3"/><circle cx="80" cy="83" r="2" opacity=".8"/><circle cx="192" cy="629" r="3" opacity=".7"/><circle cx="61" cy="579" r="5" opacity=".7"/><circle cx="275" cy="349" r="2" opacity=".3"/><circle cx="874" cy="561" r="3" opacity=".6"/><circle cx="687" cy="225" r="5" opacity=".4"/><circle cx="267" cy="469" r="5" opacity=".6"/><circle cx="57" cy="244" r="5" opacity=".6"/><circle cx="274" cy="682" r="5" opacity=".4"/><circle cx="530" cy="212" r="2" opacity=".3"/><circle cx="280" cy="279" r="3" opacity=".7"/><circle cx="233" cy="810" r="3" opacity=".6"/><circle cx="910" cy="287" r="3" opacity=".5"/><circle cx="72" cy="932" r="3" opacity=".7"/><circle cx="139" cy="603" r="5" opacity=".8"/><circle cx="689" cy="911" r="2" opacity=".6"/><circle cx="416" cy="115" r="5" opacity=".4"/><circle cx="972" cy="914" r="3" opacity=".5"/><circle cx="323" cy="692" r="5" opacity=".8"/></g>
+    <circle class="glow" cx="512" cy="512" r="500" fill="url(#light)"/>
+    <g fill="none" stroke="url(#brass)" filter="url(#shadow)">
+      <circle class="ring" cx="512" cy="512" r="459" stroke-width="46"/>
+      <circle cx="512" cy="512" r="365" stroke-width="54" fill="url(#dial)"/>
+      <circle cx="512" cy="512" r="225" stroke-width="22"/>
+      <circle cx="512" cy="512" r="169" stroke-width="14"/>
+    </g>
+    <g stroke="#eecd73" fill="none"><path d="M512 190V250" stroke-width="20" transform="rotate(0 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(30 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(60 512 512)"/><path d="M512 190V250" stroke-width="20" transform="rotate(90 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(120 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(150 512 512)"/><path d="M512 190V250" stroke-width="20" transform="rotate(180 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(210 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(240 512 512)"/><path d="M512 190V250" stroke-width="20" transform="rotate(270 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(300 512 512)"/><path d="M512 194V228" stroke-width="11" transform="rotate(330 512 512)"/></g>
+    <g fill="url(#ball)" filter="url(#shadow)"><circle cx="737" cy="512" r="22"/><circle cx="287" cy="512" r="22"/><circle cx="512" cy="737" r="22"/><circle cx="407" cy="392" r="82"/></g>
+    <circle class="glow" cx="512" cy="512" r="300" fill="url(#light)" opacity=".6"/>
+    <g fill="#fff" filter="url(#shine)">
+      <path id="hour" class="hand" d="M496 572L466 372L512 257L558 372L528 572Z"/>
+      <path id="minute" class="hand" d="M500 572L478 300L512 127L546 300L524 572Z"/>
+      <circle cx="512" cy="512" r="60"/>
+    </g>
+    <circle cx="512" cy="512" r="24" fill="#604218"/>
+  </g>
+  <script>
+    // real speed, and start at the time of the PC
+    const now = new Date(), seconds = now.getHours() % 12 * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    for (const [id, turn] of [["hour", 43200], ["minute", 3600]]) {
+      const style = document.getElementById(id).style;
+      style.animationDuration = turn + "s";
+      style.animationDelay = -(seconds % turn) + "s";
+    }
+  </script>
+</svg>

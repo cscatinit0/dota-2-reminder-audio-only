@@ -16,7 +16,8 @@ HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
 HANDS = Path(__file__).parent / "hands.png"    # 60 minute hands, below them 60 hour hands
-HAND_SIZE = 76                                 # width and height of one hand picture
+RING = Path(__file__).parent / "ring.png"      # outer ring of the clock, 30 steps until it looks the same again
+CLOCK_SIZE = 76                                # width and height of one hand or ring picture
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
 WIDTHS = [484, 80, 80, 90, 130, 80, 80]
 HELP = """beep or ping = sound, other text is spoken
@@ -285,7 +286,11 @@ class Window(tk.Tk):
         self.banner.create_image(0, 0, image=self.picture, anchor="nw")
         self.hands = tk.PhotoImage(file=HANDS)
         self.time_shown = None  # (hour, minute) that the hands show
-        self.time_picture = tk.PhotoImage(width=HAND_SIZE, height=HAND_SIZE)
+        self.ring = tk.PhotoImage(file=RING)
+        self.ring_step = 0
+        self.ring_picture = tk.PhotoImage(width=CLOCK_SIZE, height=CLOCK_SIZE)
+        self.banner.create_image(12, 6, image=self.ring_picture, anchor="nw")
+        self.time_picture = tk.PhotoImage(width=CLOCK_SIZE, height=CLOCK_SIZE)
         self.banner.create_image(12, 6, image=self.time_picture, anchor="nw")
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
@@ -352,6 +357,7 @@ class Window(tk.Tk):
         self.hero_box.set(self.hero_box.chosen)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.update_window()
+        self.turn_ring()
         theme.dark_title(self)
         self.deiconify()
 
@@ -382,8 +388,20 @@ class Window(tk.Tk):
         self.time_picture.blank()
         hour = now.tm_hour % 12 * 5 + now.tm_min // 12
         for row, number in [(1, hour), (0, now.tm_min)]:  # minute hand on top
-            x, y = number * HAND_SIZE, row * HAND_SIZE
-            self.tk.call(self.time_picture, "copy", self.hands, "-from", x, y, x + HAND_SIZE, y + HAND_SIZE)
+            self.copy_picture(self.hands, number, row, self.time_picture)
+
+    def turn_ring(self):
+        """Animate the outer ring of the clock. Tkinter can not show icon.svg, so it uses pictures."""
+        if self.state() != "iconic":  # no work while minimized
+            self.ring_picture.blank()
+            self.copy_picture(self.ring, self.ring_step, 0, self.ring_picture)
+            self.ring_step = (self.ring_step + 1) % 30
+        self.after(100, self.turn_ring)
+
+    def copy_picture(self, sheet, column, row, target):
+        """Copy one small picture out of a sheet."""
+        x, y = column * CLOCK_SIZE, row * CLOCK_SIZE
+        self.tk.call(target, "copy", sheet, "-from", x, y, x + CLOCK_SIZE, y + CLOCK_SIZE)
 
     def update_window(self):
         """Every half second: show the clock, and changes made in another editor."""

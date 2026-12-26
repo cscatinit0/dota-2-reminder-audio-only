@@ -6,7 +6,7 @@ Windows only, Python standard library only, no pip packages (PyInstaller only to
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
 - `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose voice, show the clock. Starts the server of `rune_reminder.py`.
-- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. Both are also inside the exe.
+- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. `src/ring.png`: 30 steps of the turning outer ring. All are also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
@@ -17,6 +17,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder with PyInstaller, installed only in `build/venv`. The exe reads reminders and settings next to it. `build` and the exe are not in git.
 - `icon.ico`: icon of the window and the exe, own drawing in the style of Oracle's False Promise. After changing it, run `build.bat`.
+- `icon.svg`: animated version of the icon for browsers and the README. Tkinter can not show SVG, so the app uses the pictures in `src`.
 - `README.md`: how to use the app, for users.
 
 ## How it works
