@@ -1,9 +1,13 @@
 """Run tts_options.bat. Fills TTS_options.txt with voices of this computer. Safe to run again: old ids stay."""
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent  # project folder, one above src
+if getattr(sys, "frozen", False):  # running as .exe: files are next to it
+    ROOT = Path(sys.executable).parent
+else:
+    ROOT = Path(__file__).parent.parent  # project folder, one above src
 FILE = ROOT / "TTS_options.txt"
 POWERSHELL = shutil.which("pwsh") or "powershell"  # PowerShell 7 finds more voices
 # only voices that really work

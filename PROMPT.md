@@ -18,10 +18,11 @@ Python code in `src`, all other files in the project folder.
 - `src/tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
 - `gamestate_integration_runes.cfg`: Dota config
 - `src/setup.py`, `setup.bat`: install
+- `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`. The exe reads all other files next to it
 - `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
 - `AGENTS.md`: one line that points to `CLAUDE.md`
-- `.gitignore`: `__pycache__/`, `last_hero.txt`
+- `.gitignore`: `__pycache__/`, `last_hero.txt`, `build/`, `*.exe`
 
 Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause` (no `pause` in `start.bat`).
 `setup.bat` also stops with a message if Python is not installed.

@@ -28,6 +28,14 @@ The app does not see which hero you play, so choose it before each match. It rem
 **Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
 Closing the window stops the app.
 
+## Make an .exe (optional)
+Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dota2Reminder.exe` in this folder. Close the app first.
+
+- The .exe uses the same `reminders` folder and settings as `start.pyw`.
+- To use it on another computer without Python, copy `Dota2Reminder.exe`, `reminders`, `heroes.txt`, `TTS_options.txt` and `gamestate_integration_runes.cfg` together. Put the .cfg by hand in `dota 2 beta\game\dota\cfg\gamestate_integration`. Voices can be different there.
+- The .exe is not signed, so Windows or an antivirus can show a warning.
+- After changing the Python code, run `build.bat` again.
+
 ## Edit reminders in the window
 - **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
 - **Disable** / **Enable**: turn the selected reminder off or on, without deleting it. Disabled rows are gray.
@@ -86,6 +94,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 
 ## Files
 - `start.pyw`: starts the app. `start.bat` does the same, but a console flashes for a moment
+- `build.bat`: makes `Dota2Reminder.exe`
 - `setup.bat`: installs the Dota config
 - `tts_options.bat`: fills `TTS_options.txt`
 - `reminders`: reminder files

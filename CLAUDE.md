@@ -1,7 +1,7 @@
 # Dota 2 audio reminder
 
 Reads the game clock from Dota 2 and plays audio reminders. A window edits the reminders. No overlay, no screen reading.
-Windows only, Python standard library only, no pip packages.
+Windows only, Python standard library only, no pip packages (PyInstaller only to build the exe).
 
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
@@ -14,6 +14,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `setup.bat`: runs `src/setup.py` (Dota config, launch option check, autostart).
 - `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
+- `build.bat`: makes `Dota2Reminder.exe` in the project folder with PyInstaller, installed only in `build/venv`. The exe reads reminders and settings next to it. `build` and the exe are not in git.
 - `README.md`: how to use the app, for users.
 
 ## How it works
