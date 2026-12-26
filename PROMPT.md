@@ -1,0 +1,175 @@
+Create a Dota 2 audio reminder app for Windows in Python.
+It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
+
+## Rules
+- Simple code, basic features. Python standard library only, no pip packages.
+- Reminders are audio only: no overlay, no screen reading. One simple window to edit reminders.
+- All reminders come from text files. The only one in code is "Clock is 0 seconds." at 0:00, to check sync.
+
+## Files
+- `gui.py`: the window, it also starts the server
+- `rune_reminder.py`: server, timing, sound and speech
+- `start.bat`: runs `gui.py`
+- `reminders/default.txt`, `reminders/oracle.txt`: reminder files
+- `heroes.txt`: all Dota 2 hero names, one per line
+- `last_hero.txt`: hero chosen last time
+- `TTS_options.txt`: installed voices with ids
+- `tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
+- `gamestate_integration_runes.cfg`: Dota config
+- `setup.py`, `setup.bat`: install
+- `CLAUDE.md`: short docs: files, how it works, reminder format, rules
+- `AGENTS.md`: one line that points to `CLAUDE.md`
+- `.gitignore`: `__pycache__/`, `last_hero.txt`
+
+Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause`.
+`setup.bat` also stops with a message if Python is not installed.
+
+## Data from Dota (Game State Integration)
+Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
+
+```
+"Rune reminder"
+{
+    "uri"        "http://127.0.0.1:44444"
+    "timeout"    "5.0"
+    "buffer"     "0.050"
+    "throttle"   "0.5"
+    "heartbeat"  "30.0"
+    "data"
+    {
+        "map"    "1"
+    }
+}
+```
+
+- Used fields: `map.clock_time`, `map.matchid`, `map.game_state`. `map` can be missing.
+- Clock is negative before 0:00.
+- Run reminders only when `game_state` is `DOTA_GAMERULES_STATE_PRE_GAME` or `DOTA_GAMERULES_STATE_GAME_IN_PROGRESS`.
+- Answer 200 first, then do the work.
+
+## Which file is loaded
+- The user chooses the hero in the window, Dota does not send it. Use the choice at once, also during a match. Remember it for the next start.
+- File name is the hero name in small letters, `_` for spaces and hyphens, no apostrophes: Shadow Fiend is `reminders/shadow_fiend.txt`.
+- No file for this hero: load `reminders/default.txt`.
+- Load at match start and when another hero is chosen. At match start say "oracle reminders ready."
+- No `default.txt` too: say "No reminder file."
+- File changed on disk during a match: load it again with the next Dota data, without app restart. Say something only if it has a bad line. Do not play reminders again that were already played.
+- No `default.txt` too: say "No reminder file."
+
+## Reminder file format
+```
+// comment line
+/* comment block */
+TTS: 1
+
+reminder     | start | end | interval  | reading speed | count | voice |
+beep         | 00:00 | inf | 00:15     |               |       |       |
+"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+```
+
+- Without quotes = sound. Only `beep` and `ping` exist.
+- In quotes = spoken text, never a sound, even if the text has beep or ping in it.
+- `start`, `end`, `interval` are mm:ss of game time. Start can be negative, like -01:00.
+- `end` is `inf` or a time. A reminder exactly at the end time still plays.
+- `count`: how many times in a row the text or sound plays each time, 1 to 20.
+- `voice`: id from `TTS_options.txt`, only for this row.
+- `TTS:` line: voice of the whole file, id or full voice name.
+- Empty cells: start = 00:00, end = inf, interval = play once, speed = x1, count = 1, voice = voice of the `TTS:` line.
+- Missing cells at the end of a row are fine. Skip the header row.
+- Bad row (bad time, unknown id, unknown word without quotes): skip it, print it, and say "oracle reminders have a bad line."
+
+## Timing
+- Every reminder plays once per due time. Remember what was already played.
+- The clock can jump: speech can be up to 5 seconds late, a sound only 2 seconds. Later than that: skip it.
+- New match id: forget what was played. Same id after a disconnect: keep it.
+- Bot and demo games have match id 0. There, a clock that goes back more than 5 seconds means a new match.
+
+## Sound
+- `beep`: 800 Hz, 0.25 sec, once. `ping`: 1500 Hz, 0.15 sec, 3 times with 0.08 sec pauses.
+- Make the wav data in memory with `wave`, volume 0.5, and play it with `winsound`.
+- Play sounds in a thread, one at a time, so the server never waits.
+
+## Speech
+- Use Windows `System.Speech` through PowerShell. Use `pwsh` if installed, it finds more voices. If not, use `powershell`.
+- Keep one PowerShell open and send it lines: voice, speed, text. Starting it for every text is too slow. Start it again if it died.
+- Wrong voice name: use the Windows default voice.
+- Speed x1 is rate 0 and x3 is rate 10: `rate = round(10 * log(speed, 3))`, limited to -10..10.
+
+## TTS_options.txt
+`tts_options.py` finds voices with the same PowerShell as the app, keeps only voices that can be selected, and writes:
+
+```
+id | voice                         | language | gender
+1  | Microsoft Hazel Desktop       | en-GB    | Female
+2  | Microsoft Zira Desktop        | en-US    | Female
+```
+
+When it runs again, old voices keep their id and new voices get the next free id.
+
+## App start
+- Set the process to below normal priority, Dota goes first.
+- If the port is used, show "Already running, or port is used by another program." and exit.
+- Play 1 beep as a sound test, then print "Waiting for match...".
+
+## Window
+Use tkinter. The server runs in a background thread. Closing the window stops the app.
+- Top: hero combobox and voice of the file.
+- Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
+- Middle: table with all reminders, same columns as the file. Bad rows are red.
+- Bottom: Add, Edit, Duplicate, Delete, Undo, Redo, "Save and apply", and on the right: clock and file in use, or "Waiting for match...".
+- Double click = edit, Delete key = delete.
+- Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
+- Duplicate puts a copy below the selected row and selects it. Rows that differ in any column all play.
+- Undo and Redo (also Ctrl+Z, Ctrl+Y): for add, edit, duplicate, delete and voice of the file. History stays after saving, and is cleared when another hero is chosen or the file changed in another program.
+- Hero without a file: show a copy of `default.txt`. Save makes the file of this hero.
+- Add and Edit open a small window in the middle of the main window, with one field for each column and an OK button. `count` is a number control. Text without quotes gets quotes, except beep and ping. Wrong value: show an error.
+- The window only edits the text files, and keeps comments, empty lines and all other rows as they are. Save to a temp file, then replace the old file.
+- Files edited in another program: refresh the table. If there are unsaved changes, keep them and ask before overwriting.
+
+## Setup
+`setup.py`, safe to run again:
+1. Find Steam in the registry (`HKCU\Software\Valve\Steam`, `SteamPath`). Look for `dota 2 beta` in all libraries from `steamapps\libraryfolders.vdf`.
+2. Copy the config to `dota 2 beta\game\dota\cfg\gamestate_integration`. If Dota is not found, print where to copy it by hand.
+3. Check if Steam has the Dota launch option `-gamestateintegration`. Only read Steam files, never change them. If it is missing, print how to add it.
+4. Ask "Start with Windows? y/n". y: make a .bat in the Startup folder that runs `start.bat` minimized. n: delete that .bat.
+5. Print "Restart Dota, then run start.bat".
+
+## First reminders
+`default.txt`:
+
+```
+TTS: 1
+
+reminder     | start | end | interval  | reading speed | count | voice |
+beep         | 00:00 | inf | 00:15     |               |       |       |
+"ping runes" | 00:00 | inf | 02:00     | x2            |       |       |
+```
+
+`oracle.txt`:
+
+```
+TTS: 4
+
+reminder                   | start | end   | interval  | reading speed | count | voice |
+"60  Ping  Prognosticate!" | 05:00 | inf   | 02:00     |               |       | 1     |
+"30  Ping  Prognosticate!" | 05:30 | inf   | 02:00     |               |       | 1     |
+"15  Ping  Prognosticate!" | 05:45 | inf   | 02:00     |               |       | 1     |
+beep                       | 01:59 | inf   | 02:00     |               |       |       |
+"now Ping  Prognosticate!" | 06:00 | inf   | 02:00     |               |       | 3     |
+"Gank mid."                | 05:00 | 13:00 | 02:00     |               |       | 3     |
+"30  Lotus."               | 02:30 | 10:00 | 03:00     |               |       |       |
+"10  Lotus."               | 02:50 | 10:00 | 03:00     |               |       |       |
+"now Lotus."               | 02:55 | 10:00 | 03:00     |               |       |       |
+```
+
+Voice ids can be different on another computer. Run `tts_options.py` first, then use ids that exist.
+Put a short comment about the format at the top of both files.
+
+## Test
+Send fake Dota data for a whole match with sound muted. Check:
+- file of the chosen hero and default file are loaded correctly
+- times, end, count and speed are correct
+- text in quotes never plays a sound
+- every row uses the right voice
+- bad rows are skipped
+- add, edit and delete in the window work during a match, and comments in the file stay
