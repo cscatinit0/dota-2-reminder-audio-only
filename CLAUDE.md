@@ -6,6 +6,7 @@ Windows only, Python standard library only, no pip packages (PyInstaller only to
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
 - `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose voice, show the clock. Starts the server of `rune_reminder.py`.
+- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing, also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).

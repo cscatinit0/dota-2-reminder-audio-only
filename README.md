@@ -46,6 +46,7 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 
 A hero without its own file uses `default.txt`. The first "Save and apply" makes a file for this hero.
 Bad rows are red. The app skips them.
+Drag the line between two column names to resize a column.
 
 ## Columns
 | Column | Meaning | Empty |

@@ -4,15 +4,18 @@ import os
 import re
 import sys
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 import rune_reminder as app
+import theme
 from tts_options import read_options
 
 HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
+BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
-WIDTHS = [260, 60, 60, 70, 100, 60, 60]
+WIDTHS = [484, 80, 80, 90, 130, 80, 80]
 HELP = """beep or ping = sound, other text is spoken
 time is mm:ss, end can be inf
 empty: start = 00:00, end = inf, interval = once,
@@ -142,7 +145,7 @@ class ReminderFile:
 
 class EditWindow(tk.Toplevel):
     def __init__(self, parent, title, cells, on_save):
-        super().__init__(parent)
+        super().__init__(parent, background=theme.BACK, padx=10, pady=8)
         self.withdraw()  # show it when it is in the right place
         self.title(title)
         self.resizable(False, False)
@@ -161,12 +164,12 @@ class EditWindow(tk.Toplevel):
             field.insert(0, cells[i] or ("1" if name == "count" else ""))
             field.grid(row=i, column=1, padx=8, pady=3)
             self.fields.append(field)
-        ttk.Label(self, text=HELP, foreground="gray").grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
-        ttk.Button(self, text="OK", command=self.ok).grid(row=8, column=1, sticky="e", padx=8, pady=8)
+        ttk.Label(self, text=HELP, style="Dim.TLabel").grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
+        ttk.Button(self, text="OK", style="Gold.TButton", command=self.ok).grid(row=8, column=1, sticky="e", padx=8, pady=8)
         self.bind("<Return>", lambda event: self.ok())
         self.bind("<Escape>", lambda event: self.destroy())
+        theme.dark_title(self)
         # middle of the main window
-        self.update_idletasks()
         x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_reqwidth()) // 2
         y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_reqheight()) // 2
         self.geometry(f"+{x}+{y}")
@@ -198,7 +201,8 @@ class HeroBox(ttk.Combobox):
         super().__init__(parent, width=24)
         self.on_choose = on_choose
         self.chosen = "Default"
-        self.found = tk.Listbox(self.winfo_toplevel(), height=8, activestyle="none", exportselection=False)
+        self.found = tk.Listbox(self.winfo_toplevel(), height=8, activestyle="none", exportselection=False,
+                                font=theme.FONT, relief="flat", highlightbackground=theme.TEAL, **theme.LIST_COLORS)
         self.bind("<<ComboboxSelected>>", lambda event: self.choose(self.get()))
         self.bind("<KeyRelease>", self.search)
         self.bind("<Return>", lambda event: self.choose_found())
@@ -260,7 +264,10 @@ class Window(tk.Tk):
         super().__init__()
         self.title("Dota 2 reminders")
         self.set_icon()
-        self.geometry("1020x420")
+        self.withdraw()  # show it when it is ready
+        theme.use(self)
+        self.geometry("1060x580")
+        self.minsize(900, 360)
         self.file = None
         self.file_time = None  # (file on disk, its last change) that the table shows
         self.changed = False   # True = not saved yet
@@ -269,7 +276,16 @@ class Window(tk.Tk):
         self.redo_list = []
         self.edit_window = None
 
-        top = ttk.Frame(self, padding=8)
+        self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
+        self.banner.pack(fill="x")
+        self.picture = tk.PhotoImage(file=BANNER)
+        self.banner.create_image(0, 0, image=self.picture, anchor="nw")
+        self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
+        self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
+        self.clock_text = self.banner.create_text(0, 44, anchor="e", font=theme.CLOCK_FONT, fill=theme.TEAL)
+        self.banner.bind("<Configure>", lambda event: self.banner.coords(self.clock_text, event.width - 20, 44))
+
+        top = ttk.Frame(self, padding=(12, 10))
         top.pack(fill="x")
         ttk.Label(top, text="Hero").pack(side="left")
         self.hero_box = HeroBox(top, self.choose_hero)
@@ -282,7 +298,7 @@ class Window(tk.Tk):
         self.mute_button = ttk.Button(top, text="Mute", command=self.mute)
         self.mute_button.pack(side="right")
 
-        bottom = ttk.Frame(self, padding=8)
+        bottom = ttk.Frame(self, padding=(12, 10))
         bottom.pack(side="bottom", fill="x")
         for text, command in [("Add", self.add), ("Edit", self.edit), ("Duplicate", self.duplicate), ("Delete", self.delete)]:
             ttk.Button(bottom, text=text, command=command).pack(side="left", padx=(0, 6))
@@ -294,23 +310,29 @@ class Window(tk.Tk):
         self.redo_button.pack(side="left")
         self.bind("<Control-z>", lambda event: self.undo())
         self.bind("<Control-y>", lambda event: self.redo())
-        self.save_button = ttk.Button(bottom, text="Save and apply", command=self.save)
+        self.save_button = ttk.Button(bottom, text="Save and apply", style="Gold.TButton", command=self.save)
         self.save_button.pack(side="left", padx=(12, 0))
-        self.status = ttk.Label(bottom)
+        self.status = ttk.Label(bottom, foreground=theme.RED)
         self.status.pack(side="right")
 
-        middle = ttk.Frame(self, padding=(8, 0))
+        middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
         self.table = ttk.Treeview(middle, columns=COLUMNS, show="headings", selectmode="browse")
         for name, width in zip(COLUMNS, WIDTHS):
             self.table.heading(name, text=name, anchor="w")
-            self.table.column(name, width=width, stretch=name == "reminder")
+            self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
         bar = ttk.Scrollbar(middle, command=self.table.yview)
-        self.table.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        self.table.pack(fill="both", expand=True)
-        self.table.tag_configure("bad", foreground="red")
-        self.table.tag_configure("disabled", foreground="gray")
+        wide_bar = ttk.Scrollbar(middle, orient="horizontal", command=self.table.xview)
+        self.table.configure(yscrollcommand=lambda *place: self.show_bar(bar, *place),
+                             xscrollcommand=lambda *place: self.show_bar(wide_bar, *place))
+        middle.rowconfigure(0, weight=1)
+        middle.columnconfigure(0, weight=1)
+        self.table.grid(row=0, column=0, sticky="nsew")
+        bar.grid(row=0, column=1, sticky="ns")
+        wide_bar.grid(row=1, column=0, sticky="ew")
+        self.table.tag_configure("stripe", background=theme.STRIPE)
+        self.table.tag_configure("bad", foreground=theme.RED)
+        self.table.tag_configure("disabled", foreground=theme.DIM)
         self.table.bind("<<TreeviewSelect>>", lambda event: self.show_toggle())
         self.table.bind("<Double-1>", lambda event: self.table.identify_row(event.y) and self.edit())
         self.table.bind("<Delete>", lambda event: self.delete())
@@ -323,6 +345,16 @@ class Window(tk.Tk):
         self.hero_box.set(self.hero_box.chosen)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.update_window()
+        theme.dark_title(self)
+        self.deiconify()
+
+    def show_bar(self, bar, first, last):
+        """Show a scrollbar only if there is something to scroll."""
+        bar.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            bar.grid_remove()
+        else:
+            bar.grid()
 
     def set_icon(self):
         """Icon of all windows and the taskbar. The .exe has the icon inside."""
@@ -343,8 +375,10 @@ class Window(tk.Tk):
         else:
             minutes, seconds = divmod(abs(clock), 60)
             text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
-        muted = "MUTED   " if app.state["muted"] else ""
-        self.status["text"] = f"{muted}{text}   uses {app.find_file(app.state['hero'])[0].name}"
+        self.banner.itemconfigure(self.clock_text, text=text)
+        self.banner.itemconfigure(self.hero_text, text=self.hero_box.chosen)
+        self.banner.itemconfigure(self.file_text, text=f"uses {app.find_file(app.state['hero'])[0].name}")
+        self.status["text"] = "MUTED" if app.state["muted"] else ""
         editing = self.edit_window and self.edit_window.winfo_exists()
         if not self.changed and not editing:  # never throw away unsaved work
             self.load_file()
@@ -389,11 +423,13 @@ class Window(tk.Tk):
         self.table.delete(*self.table.get_children())
         if not self.file:
             return
-        for number, cells in self.file.rows.items():
+        for i, (number, cells) in enumerate(self.file.rows.items()):
             if number in self.file.disabled:
                 tags = ["disabled"]
             else:
                 tags = [] if self.is_good(self.file.lines[number]) else ["bad"]
+            if i % 2:
+                tags.append("stripe")
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags)
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
@@ -459,6 +495,7 @@ class Window(tk.Tk):
         """Works at once, for all sounds and speech. Reminders missed while muted are not played later."""
         app.state["muted"] = not app.state["muted"]
         self.mute_button["text"] = "Unmute" if app.state["muted"] else "Mute"
+        self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "TButton"
 
     def duplicate(self):
         number = self.selected()
