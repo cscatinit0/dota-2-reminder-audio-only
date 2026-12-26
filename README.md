@@ -31,6 +31,7 @@ The app does not see which hero you play, so choose it before each match. It rem
 The picture at the top left is an orrery that shows the time of your PC: inner planet = hour, middle = minute, outer = second, 12 is at the top. The big numbers on the right show the game clock. The banner changes with day and night of the game.
 The sun or moon beside the game clock shows if it is day or night in the match, as Dota reports it.
 When a rule plays, its row glows gold for a few seconds, also while muted.
+The app needs almost no CPU during a game: it draws nothing while Dota covers its window.
 Closing the window stops the app.
 
 ## Make an .exe (optional)

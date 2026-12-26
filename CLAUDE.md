@@ -16,6 +16,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder with PyInstaller, installed only in `build/venv`. The exe reads reminders and settings next to it. `build` and the exe are not in git.
+- `src/exe.spec`: settings of PyInstaller. It leaves out files that the app never uses, because the exe unpacks itself at every start.
 - `icon.ico`: icon of the window and the exe, own drawing: orrery like the one of Oracle, moon crescent at the bottom left of the sun, outer ring with red gems. The gap at the top of the ring belongs to the design, it is not broken. After changing it, run `build.bat`.
 - `icon.svg`: animated version of the icon for browsers and the README. Tkinter can not show SVG, so the app uses the pictures in `src`.
 - `README.md`: how to use the app, for users.
@@ -25,6 +26,8 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - Sun or moon beside the game clock comes from Dota (`daytime`, `nightstalker_night` in `map`). Never count minutes for it: Night Stalker, Luna, Phoenix and Dawnbreaker change day and night. Not tested yet: if Dota sends Dawnbreaker's 6 seconds of day in `daytime`.
 - A rule that plays glows gold in the table for 4 seconds: `rune_reminder.py` puts it in the list `fired`, `gui.py` takes it out. It glows also while muted.
 - The checkbox of a rule turns it on or off, the box in the header does it for all. It needs "Save and apply", like all changes.
+- Low CPU, because Dota needs it: the window has one timer, `tick()` in `gui.py`, 4 times per second. It draws only what changed, and nothing while the window is minimized or covered by one other window, like Dota (`is_covered`). Tk draws the whole table or banner again for every change, also if the new value is the same, so compare first.
+- The server sleeps until Dota sends data.
 - Disabled rules and rules that will not play again in this match (`is_ended`) are dim.
 - The table shows the columns in another order than the file (`SHOWN` and `COLUMNS` in `gui.py`), and calls the `voice` column TTS. The file format did not change.
 - Dota sends only `map` (clock, match id, game state). The user chooses the hero in the window.

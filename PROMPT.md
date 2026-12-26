@@ -20,6 +20,7 @@ Python code in `src`, all other files in the project folder.
 - `gamestate_integration_runes.cfg`: Dota config
 - `src/setup.py`, `setup.bat`: install
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`. The exe reads all other files next to it
+- `src/exe.spec`: settings of PyInstaller for `build.bat`. Leave out what the app never uses (ssl, time zones and translations of Tcl, files that are part of Windows 10), so the exe starts faster
 - `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: orrery like the one of Oracle: gold sun with a moon crescent at its bottom left, teal plate, three orbits with one planet each, outer ring with six red gems, wide at the bottom, thin at the top with a gap (part of the design, not broken), gold pointer at the bottom. Simpler for small sizes
 - `icon.svg`: the same icon, animated with CSS: the planets are the clock (inner = hour, middle = minute, outer = second) and show the PC time when opened in a browser. Show it on top of the README
 - `README.md`: how to install and use the app
@@ -60,7 +61,6 @@ Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
 - Load at match start and when another hero is chosen. At match start say "oracle reminders ready."
 - No `default.txt` too: say "No reminder file."
 - File changed on disk during a match: load it again with the next Dota data, without app restart. Say something only if it has a bad line. Do not play reminders again that were already played.
-- No `default.txt` too: say "No reminder file."
 
 ## Reminder file format
 ```
@@ -116,6 +116,13 @@ When it runs again, old voices keep their id and new voices get the next free id
 - Set the process to below normal priority, Dota goes first.
 - If the port is used, show "Already running, or port is used by another program." and exit.
 - Play 1 beep as a sound test, then print "Waiting for match...".
+
+## Speed
+The app runs beside a game, so it must use very little CPU.
+- The server sleeps until Dota sends data. Use `socketserver`, it loads faster than `http.server`.
+- One timer for the window, 4 times per second. Draw only what changed: tkinter draws the whole table or banner again for every change, also if the new value is the same.
+- Draw nothing while the window is minimized, or while one other window, like Dota, is on all 4 corners of it. Show the right state again within 250 ms after that.
+- Read files again only if their time of last change is new.
 
 ## Window
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
