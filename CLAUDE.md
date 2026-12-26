@@ -5,7 +5,7 @@ Windows only, Python standard library only, no pip packages.
 
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
-- `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete reminders, choose voice, show the clock. Starts the server of `rune_reminder.py`.
+- `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose voice, show the clock. Starts the server of `rune_reminder.py`.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
@@ -22,6 +22,8 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - File is loaded at match start or when another hero is chosen. A changed file is loaded again with the next Dota data, no restart.
 - Changes in the window are kept in the table until "Save and apply" writes the file. Undo and Redo (Ctrl+Z, Ctrl+Y) also work after saving, until another hero is chosen.
 - `gui.py` only edits the text files. It keeps comments and other lines as they are.
+- A disabled reminder is a row with `//` in front. The window shows it in gray.
+- Mute silences everything at once and is not saved.
 - Closing the window stops the app.
 - Restart Dota after changing the config.
 - "Clock is 0 seconds." at 0:00 is in the code, to check sync. All other reminders are in the files.

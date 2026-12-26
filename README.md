@@ -25,10 +25,12 @@ No other packages are needed.
 3. Play. At match start the app says which file it uses, like "oracle reminders ready." At 0:00 it says "Clock is 0 seconds."
 
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
+**Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
 Closing the window stops the app.
 
 ## Edit reminders in the window
 - **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
+- **Disable** / **Enable**: turn the selected reminder off or on, without deleting it. Disabled rows are gray.
 - **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
 - **Voice of file**: voice for all rows without their own voice.
 - **Save and apply**: saves the file. The app uses it at once, no restart.
@@ -67,6 +69,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 ```
 
 - In these files, spoken text needs quotes. `beep` and `ping` without quotes are sounds.
+- `//` in front of a row disables this reminder.
 - `TTS:` is the voice of the file, an id from `TTS_options.txt`.
 
 ## Voices
@@ -78,7 +81,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - **"Already running, or port is used by another program."**: the app is already open, or another program uses port 44444.
 - **"... reminders have a bad line."**: fix the red row in the window.
 - **Wrong reminders**: check the hero in the window.
-- **No sound**: check the volume of Python and PowerShell in the Windows volume mixer.
+- **No sound**: check that the app is not muted, and check the volume of Python and PowerShell in the Windows volume mixer.
 
 ## Files
 - `start.bat`: starts the app

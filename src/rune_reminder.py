@@ -19,7 +19,7 @@ said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
-state = {"clock": None, "hero": "default", "voice": "", "file": None}
+state = {"clock": None, "hero": "default", "voice": "", "file": None, "muted": False}
 
 
 def read_time(text):
@@ -164,6 +164,8 @@ def play(sound, count=1):
     with sound_lock:
         try:
             for i in range(count):
+                if state["muted"]:
+                    return
                 if i:
                     time.sleep(0.2)
                 winsound.PlaySound(sound, winsound.SND_MEMORY)
@@ -178,6 +180,8 @@ voice_lock = threading.Lock()
 def speak(text, speed=1, voice_name=""):
     """One PowerShell stays open and reads lines aloud. Starting it every time is slow."""
     global voice
+    if state["muted"]:
+        return
     print(text, flush=True)
     command = (
         "Add-Type -AssemblyName System.Speech; "

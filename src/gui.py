@@ -68,13 +68,20 @@ class ReminderFile:
 
     def read_rows(self):
         self.rows = {}  # line number -> cells
+        self.disabled = set()  # line numbers of rows with // in front
         self.header = None
         self.tts = None
         # empty lines instead of comment blocks, so line numbers stay the same
         text = re.sub(r"/\*.*?\*/", lambda found: "\n" * found[0].count("\n"), "\n".join(self.lines), flags=re.DOTALL)
         for number, line in enumerate(text.split("\n")):
             line = line.strip()
-            if not line or line.startswith("//"):
+            if not line:
+                continue
+            if line.startswith("//"):
+                cells = split_row(line[2:])
+                if "|" in line and (cells[0][:1] in ['"', "\u201c"] or cells[0].lower() in app.SOUNDS):
+                    self.rows[number] = cells
+                    self.disabled.add(number)
                 continue
             if re.match(r"reminder\s*\|", line):
                 self.header = number
@@ -108,7 +115,13 @@ class ReminderFile:
         self.read_rows()
 
     def edit(self, number, cells):
-        self.lines[number] = self.make_line(cells)
+        self.lines[number] = ("//" if number in self.disabled else "") + self.make_line(cells)
+        self.read_rows()
+
+    def toggle(self, number):
+        """Disabled row = comment, the app skips it."""
+        line = self.lines[number].strip()
+        self.lines[number] = line[2:].lstrip() if number in self.disabled else "//" + line
         self.read_rows()
 
     def duplicate(self, number):
@@ -245,7 +258,7 @@ class Window(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Dota 2 reminders")
-        self.geometry("940x420")
+        self.geometry("1020x420")
         self.file = None
         self.file_time = None  # (file on disk, its last change) that the table shows
         self.changed = False   # True = not saved yet
@@ -264,10 +277,15 @@ class Window(tk.Tk):
         self.voice_box.pack(side="left", padx=6)
         self.voice_box.bind("<<ComboboxSelected>>", lambda event: self.change_voice())
 
+        self.mute_button = ttk.Button(top, text="Mute", command=self.mute)
+        self.mute_button.pack(side="right")
+
         bottom = ttk.Frame(self, padding=8)
         bottom.pack(side="bottom", fill="x")
         for text, command in [("Add", self.add), ("Edit", self.edit), ("Duplicate", self.duplicate), ("Delete", self.delete)]:
             ttk.Button(bottom, text=text, command=command).pack(side="left", padx=(0, 6))
+        self.toggle_button = ttk.Button(bottom, text="Disable", command=self.toggle)
+        self.toggle_button.pack(side="left")
         self.undo_button = ttk.Button(bottom, text="Undo", command=self.undo)
         self.undo_button.pack(side="left", padx=(12, 6))
         self.redo_button = ttk.Button(bottom, text="Redo", command=self.redo)
@@ -290,6 +308,8 @@ class Window(tk.Tk):
         bar.pack(side="right", fill="y")
         self.table.pack(fill="both", expand=True)
         self.table.tag_configure("bad", foreground="red")
+        self.table.tag_configure("disabled", foreground="gray")
+        self.table.bind("<<TreeviewSelect>>", lambda event: self.show_toggle())
         self.table.bind("<Double-1>", lambda event: self.table.identify_row(event.y) and self.edit())
         self.table.bind("<Delete>", lambda event: self.delete())
         self.table.focus_set()
@@ -311,7 +331,8 @@ class Window(tk.Tk):
         else:
             minutes, seconds = divmod(abs(clock), 60)
             text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
-        self.status["text"] = f"{text}   uses {app.find_file(app.state['hero'])[0].name}"
+        muted = "MUTED   " if app.state["muted"] else ""
+        self.status["text"] = f"{muted}{text}   uses {app.find_file(app.state['hero'])[0].name}"
         editing = self.edit_window and self.edit_window.winfo_exists()
         if not self.changed and not editing:  # never throw away unsaved work
             self.load_file()
@@ -357,10 +378,14 @@ class Window(tk.Tk):
         if not self.file:
             return
         for number, cells in self.file.rows.items():
-            tags = [] if self.is_good(self.file.lines[number]) else ["bad"]
+            if number in self.file.disabled:
+                tags = ["disabled"]
+            else:
+                tags = [] if self.is_good(self.file.lines[number]) else ["bad"]
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags)
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
+        self.show_toggle()
         voices = voice_list()
         self.voice_box["values"] = voices[1:]
         voice = self.file.voice()
@@ -407,6 +432,21 @@ class Window(tk.Tk):
         if number is not None:
             self.edit_window = EditWindow(self, "Edit reminder", self.file.rows[number],
                                           lambda cells: self.change(self.file.edit, number, cells))
+
+    def show_toggle(self):
+        """Text of the button fits the selected row."""
+        disabled = self.file and self.selected() in self.file.disabled
+        self.toggle_button["text"] = "Enable" if disabled else "Disable"
+
+    def toggle(self):
+        number = self.selected()
+        if number is not None:
+            self.change(self.file.toggle, number)
+
+    def mute(self):
+        """Works at once, for all sounds and speech. Reminders missed while muted are not played later."""
+        app.state["muted"] = not app.state["muted"]
+        self.mute_button["text"] = "Unmute" if app.state["muted"] else "Mute"
 
     def duplicate(self):
         number = self.selected()
