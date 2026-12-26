@@ -1,0 +1,89 @@
+# Dota 2 audio reminder
+
+Plays beeps and speaks reminders at the right game time in Dota 2: runes, lotus, wisdom, or anything you write.
+You choose your hero in a small window and edit the reminders there, also during a match.
+
+It only reads the game clock that Dota sends (Game State Integration). It does not read the screen or change the game.
+
+## You need
+- Windows
+- [Python 3](https://www.python.org/downloads/), tick "Add python.exe to PATH" when you install it
+- Optional: [PowerShell 7](https://aka.ms/powershell), the app finds more voices with it
+
+No other packages are needed.
+
+## Install
+1. Download this project and put it in any folder.
+2. Run `setup.bat`. It copies the config to your Dota folder and asks if the app should start with Windows.
+3. In Steam: Dota 2 > Properties > Launch Options, add `-gamestateintegration`.
+4. Restart Dota.
+5. Run `tts_options.bat` to list the voices of your computer. The voice ids in the reminder files must exist in this list.
+
+## Use
+1. Run `start.bat`. You hear 1 beep as a sound test.
+2. Choose your hero. Click the hero box, type a part of the name, press Enter.
+3. Play. At match start the app says which file it uses, like "oracle reminders ready." At 0:00 it says "Clock is 0 seconds."
+
+The app does not see which hero you play, so choose it before each match. It remembers the last one.
+Closing the window stops the app.
+
+## Edit reminders in the window
+- **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
+- **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
+- **Voice of file**: voice for all rows without their own voice.
+- **Save and apply**: saves the file. The app uses it at once, no restart.
+
+A hero without its own file uses `default.txt`. The first "Save and apply" makes a file for this hero.
+Bad rows are red. The app skips them.
+
+## Columns
+| Column | Meaning | Empty |
+| --- | --- | --- |
+| reminder | `beep` or `ping` plays a sound, other text is spoken | not allowed |
+| start | first time, mm:ss of game time, can be negative like -01:00 | 00:00 |
+| end | last time, or `inf` for no end | inf |
+| interval | play again after this time | play once |
+| reading speed | `x1.5`, `x2`, `x3` | x1 |
+| count | how many times in a row, 1 to 20 | 1 |
+| voice | id from `TTS_options.txt` | voice of file |
+
+Example: speak "ping runes" every 2 minutes, two times faster:
+
+```
+"ping runes" | 00:00 | inf | 02:00 | x2 | | |
+```
+
+## Edit reminders in a text editor
+Files are in the `reminders` folder: `oracle.txt`, `shadow_fiend.txt`, and so on. Small letters, `_` for spaces.
+
+```
+// comment
+/* comment block */
+TTS: 1
+
+reminder     | start | end | interval  | reading speed | count | voice |
+beep         | 00:00 | inf | 00:15     |               |       |       |
+"ping runes" | 00:00 | inf | 02:00     | x2            |       | 2     |
+```
+
+- In these files, spoken text needs quotes. `beep` and `ping` without quotes are sounds.
+- `TTS:` is the voice of the file, an id from `TTS_options.txt`.
+
+## Voices
+Add voices in Windows Settings > Time & Language > Speech, then run `tts_options.bat` again. Old ids stay the same.
+Not every Windows voice works in the app. `TTS_options.txt` shows the ones that do.
+
+## Problems
+- **Window stays on "Waiting for match..."**: run `setup.bat`, check the launch option, restart Dota.
+- **"Already running, or port is used by another program."**: the app is already open, or another program uses port 44444.
+- **"... reminders have a bad line."**: fix the red row in the window.
+- **Wrong reminders**: check the hero in the window.
+- **No sound**: check the volume of Python and PowerShell in the Windows volume mixer.
+
+## Files
+- `start.bat`: starts the app
+- `setup.bat`: installs the Dota config
+- `tts_options.bat`: fills `TTS_options.txt`
+- `reminders`: reminder files
+- `heroes.txt`: names in the hero list
+- `src`: Python code
