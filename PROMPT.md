@@ -121,12 +121,14 @@ When it runs again, old voices keep their id and new voices get the next free id
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
 - Top: hero combobox, voice of the file, and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
 - Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
-- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock on the right. The hands of the drawn clock show the PC time, its outer ring turns slowly.
+- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). The hands of the drawn clock show the PC time, its outer ring turns slowly.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
 - Bottom: Add, Edit, Duplicate, Delete, Enable / Disable, Undo, Redo, "Save and apply", and on the right: clock and file in use, or "Waiting for match...".
 - Double click = edit, Delete key = delete.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
+- One line is called a rule. Each rule has a checkbox on the left, click or Space key: on / off, same as the Enable / Disable button.
+- When a rule plays, its row glows gold and fades out in 4 seconds, also if it is selected or the app is muted.
 - Enable / Disable turns the selected row off by putting `//` in front of it in the file, and on again. Disabled rows are gray in the table, other comments are not shown. The button text fits the selected row.
 - Duplicate puts a copy below the selected row and selects it. Rows that differ in any column all play.
 - Undo and Redo (also Ctrl+Z, Ctrl+Y): for add, edit, duplicate, delete, enable, disable and voice of the file. History stays after saving, and is cleared when another hero is chosen or the file changed in another program.

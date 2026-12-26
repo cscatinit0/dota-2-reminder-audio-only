@@ -14,7 +14,9 @@ SELECTED = "#1d5563"
 RED = "#ff7a70"
 FONT = ("Segoe UI", 10)
 TITLE_FONT = ("Palatino Linotype", 20, "bold")
-CLOCK_FONT = ("Segoe UI Semibold", 22)
+CLOCK_FONT = ("Consolas", 32)
+CAPTION_FONT = ("Segoe UI Semibold", 8)
+GLOW_STEPS = 20       # from full light to normal
 
 
 def use(window):
@@ -44,7 +46,8 @@ def use(window):
         window.option_add(f"*TCombobox*Listbox.{option}", color)
 
     style.configure("Treeview", background=PANEL, rowheight=28, borderwidth=0)
-    style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", "#ffffff")])
+    style.layout("Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"sticky": ""})]})])
+    color_selected(style, 0)
     style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Segoe UI Semibold", 10), padding=(6, 6),
                     bordercolor=LINE, lightcolor=BACK, darkcolor=BACK)
     style.map("Treeview.Heading", background=[("active", STRIPE)])
@@ -62,6 +65,26 @@ def add_colors(style, name, hover, text):
     off = [("disabled", BACK)]
     style.map(name, background=off + [("active", hover)], lightcolor=off + [("active", hover)], darkcolor=off + [("active", hover)],
               bordercolor=[("disabled", STRIPE), ("focus", TEAL)], foreground=[("disabled", "#4a6072"), ("active", text)])
+
+
+def mix(color, other, part):
+    """Color between two colors. part 0 = color, 1 = other."""
+    pairs = zip(bytes.fromhex(color[1:]), bytes.fromhex(other[1:]))
+    return "#" + "".join(f"{round(a + (b - a) * part):02x}" for a, b in pairs)
+
+
+def color_selected(style, light):
+    """The selected row has its own color, so it needs its own glow. light: 0 = normal, 1 = full."""
+    style.map("Treeview", background=[("selected", mix(SELECTED, GOLD, light))],
+              foreground=[("selected", mix("#ffffff", BACK, min(1, light * 1.6)))])
+
+
+def add_glow(table):
+    """Tags glow0 (normal) to glow20 (full gold light) for the rows of a table.
+    Call it before making other tags, the first tag wins."""
+    for step in range(GLOW_STEPS + 1):
+        part = step / GLOW_STEPS
+        table.tag_configure(f"glow{step}", background=mix(PANEL, GOLD, part), foreground=mix(TEXT, BACK, min(1, part * 1.6)))
 
 
 def dark_title(window):

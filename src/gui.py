@@ -17,9 +17,12 @@ LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
 HANDS = Path(__file__).parent / "hands.png"    # 60 minute hands, below them 60 hour hands
 RING = Path(__file__).parent / "ring.png"      # outer ring of the clock, 30 steps until it looks the same again
+CHECKED = Path(__file__).parent / "checked.png"
+UNCHECKED = Path(__file__).parent / "unchecked.png"
+GLOW_TIME = 4  # seconds that a rule glows after it played
 CLOCK_SIZE = 76                                # width and height of one hand or ring picture
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
-WIDTHS = [484, 80, 80, 90, 130, 80, 80]
+WIDTHS = [442, 80, 80, 90, 130, 80, 80]
 HELP = """beep or ping = sound, other text is spoken
 time is mm:ss, end can be inf
 empty: start = 00:00, end = inf, interval = once,
@@ -294,8 +297,12 @@ class Window(tk.Tk):
         self.banner.create_image(12, 6, image=self.time_picture, anchor="nw")
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
-        self.clock_text = self.banner.create_text(0, 44, anchor="e", font=theme.CLOCK_FONT, fill=theme.TEAL)
-        self.banner.bind("<Configure>", lambda event: self.banner.coords(self.clock_text, event.width - 20, 44))
+        # game clock: small caption, numbers with a soft shadow. All have the tag "clock" and stay on the right
+        self.clock_caption = self.banner.create_text(-4, 20, anchor="e", font=theme.CAPTION_FONT, fill=theme.GOLD, tags="clock")
+        self.clock_shadow = self.banner.create_text(2, 52, anchor="e", font=theme.CLOCK_FONT, fill="#0f4650", tags="clock")
+        self.clock_text = self.banner.create_text(0, 50, anchor="e", font=theme.CLOCK_FONT, fill=theme.TEAL, tags="clock")
+        self.banner.bind("<Configure>", lambda event: self.banner.move(
+            "clock", event.width - 22 - self.banner.coords(self.clock_text)[0], 0))
 
         top = ttk.Frame(self, padding=(12, 10))
         top.pack(fill="x")
@@ -329,7 +336,10 @@ class Window(tk.Tk):
 
         middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(middle, columns=COLUMNS, show="headings", selectmode="browse")
+        self.table = ttk.Treeview(middle, columns=COLUMNS, show="tree headings", selectmode="browse")
+        self.checked = tk.PhotoImage(file=CHECKED)
+        self.unchecked = tk.PhotoImage(file=UNCHECKED)
+        self.table.column("#0", width=42, minwidth=42, stretch=False)  # checkbox
         for name, width in zip(COLUMNS, WIDTHS):
             self.table.heading(name, text=name, anchor="w")
             self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
@@ -342,11 +352,16 @@ class Window(tk.Tk):
         self.table.grid(row=0, column=0, sticky="nsew")
         bar.grid(row=0, column=1, sticky="ns")
         wide_bar.grid(row=1, column=0, sticky="ew")
+        theme.add_glow(self.table)
         self.table.tag_configure("stripe", background=theme.STRIPE)
         self.table.tag_configure("bad", foreground=theme.RED)
         self.table.tag_configure("disabled", foreground=theme.DIM)
         self.table.bind("<<TreeviewSelect>>", lambda event: self.show_toggle())
-        self.table.bind("<Double-1>", lambda event: self.table.identify_row(event.y) and self.edit())
+        self.selected_light = 0  # glow of the selected row
+        self.glowing = {}  # line number -> time when the rule played
+        self.table.bind("<Button-1>", self.click)
+        self.table.bind("<Double-1>", lambda event: self.click(event) or self.table.identify_row(event.y) and self.edit())
+        self.table.bind("<space>", lambda event: self.toggle())
         self.table.bind("<Delete>", lambda event: self.delete())
         self.table.focus_set()
 
@@ -357,7 +372,7 @@ class Window(tk.Tk):
         self.hero_box.set(self.hero_box.chosen)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.update_window()
-        self.turn_ring()
+        self.animate()
         theme.dark_title(self)
         self.deiconify()
 
@@ -390,13 +405,50 @@ class Window(tk.Tk):
         for row, number in [(1, hour), (0, now.tm_min)]:  # minute hand on top
             self.copy_picture(self.hands, number, row, self.time_picture)
 
-    def turn_ring(self):
-        """Animate the outer ring of the clock. Tkinter can not show icon.svg, so it uses pictures."""
+    def click(self, event):
+        """Click on a checkbox: rule on or off."""
+        row = self.table.identify_row(event.y)
+        if row and self.table.identify_column(event.x) == "#0":
+            self.table.selection_set(row)
+            self.table.focus_set()
+            self.toggle()
+            return "break"
+        return None
+
+    def glow(self):
+        """Rules that just played shine gold and fade out."""
+        while app.fired:
+            rule = app.fired.pop(0)
+            for number in self.file.rows if self.file else []:
+                if number not in self.file.disabled and self.read_rule(self.file.lines[number]) == rule:
+                    self.glowing[number] = time.monotonic()
+        selected_light = 0
+        for number, start in list(self.glowing.items()):
+            if not self.table.exists(str(number)):
+                del self.glowing[number]
+                continue
+            light = 1 - (time.monotonic() - start) / GLOW_TIME
+            tags = [tag for tag in self.table.item(str(number), "tags") if not tag.startswith("glow")]
+            if light > 0:
+                tags.append(f"glow{round(light * theme.GLOW_STEPS)}")
+                if number == self.selected():
+                    selected_light = light
+            else:
+                del self.glowing[number]
+            self.table.item(str(number), tags=tags)
+        if selected_light != self.selected_light:
+            self.selected_light = selected_light
+            theme.color_selected(ttk.Style(self), selected_light)
+
+    def animate(self):
+        """Ten times per second: glow of the rules, and the outer ring of the clock.
+        Tkinter can not show icon.svg, so the ring uses pictures."""
+        self.glow()
         if self.state() != "iconic":  # no work while minimized
             self.ring_picture.blank()
             self.copy_picture(self.ring, self.ring_step, 0, self.ring_picture)
             self.ring_step = (self.ring_step + 1) % 30
-        self.after(100, self.turn_ring)
+        self.after(100, self.animate)
 
     def copy_picture(self, sheet, column, row, target):
         """Copy one small picture out of a sheet."""
@@ -409,11 +461,13 @@ class Window(tk.Tk):
         self.hero_box["values"] = hero_list()
         clock = app.state["clock"]
         if clock is None:
-            text = "Waiting for match..."
+            text = "--:--"
         else:
             minutes, seconds = divmod(abs(clock), 60)
             text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
         self.banner.itemconfigure(self.clock_text, text=text)
+        self.banner.itemconfigure(self.clock_shadow, text=text)
+        self.banner.itemconfigure(self.clock_caption, text="WAITING FOR MATCH" if clock is None else "GAME TIME")
         self.banner.itemconfigure(self.hero_text, text=self.hero_box.chosen)
         self.banner.itemconfigure(self.file_text, text=f"uses {app.find_file(app.state['hero'])[0].name}")
         self.status["text"] = "MUTED" if app.state["muted"] else ""
@@ -448,6 +502,7 @@ class Window(tk.Tk):
         self.saved = list(self.file.lines) if self.file else []
         self.undo_list.clear()
         self.redo_list.clear()
+        self.glowing.clear()  # other lines now
         self.show_file()
 
     def show_file(self):
@@ -465,10 +520,11 @@ class Window(tk.Tk):
             if number in self.file.disabled:
                 tags = ["disabled"]
             else:
-                tags = [] if self.is_good(self.file.lines[number]) else ["bad"]
+                tags = [] if self.read_rule(self.file.lines[number]) else ["bad"]
             if i % 2:
                 tags.append("stripe")
-            self.table.insert("", "end", iid=str(number), values=cells, tags=tags)
+            box = self.unchecked if number in self.file.disabled else self.checked
+            self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
         self.show_toggle()
@@ -477,12 +533,12 @@ class Window(tk.Tk):
         voice = self.file.voice()
         self.voice_box.set(next((item for item in voices if voice_id(item) == voice), voice))
 
-    def is_good(self, line):
+    def read_rule(self, line):
+        """The rule as the app reads it, or None if the line is bad."""
         try:
-            app.read_line(line.strip())
-            return True
+            return app.read_line(line.strip())
         except ValueError:
-            return False
+            return None
 
     def change(self, action, *values):
         """Change the table only. The file changes with Save and apply."""
@@ -510,13 +566,13 @@ class Window(tk.Tk):
 
     def add(self):
         if self.file:
-            self.edit_window = EditWindow(self, "Add reminder", ["", "00:00", "inf", "", "", "", ""],
+            self.edit_window = EditWindow(self, "Add rule", ["", "00:00", "inf", "", "", "", ""],
                                           lambda cells: self.change(self.file.add, cells))
 
     def edit(self):
         number = self.selected()
         if number is not None:
-            self.edit_window = EditWindow(self, "Edit reminder", self.file.rows[number],
+            self.edit_window = EditWindow(self, "Edit rule", self.file.rows[number],
                                           lambda cells: self.change(self.file.edit, number, cells))
 
     def show_toggle(self):

@@ -20,6 +20,7 @@ last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
 state = {"clock": None, "hero": "default", "voice": "", "file": None, "muted": False}
+fired = []  # rules that just played, the window takes them out and lets them glow
 
 
 def read_time(text):
@@ -130,8 +131,10 @@ def run_reminders(clock):
             continue
         if reminder["sound"]:
             if clock - due <= 2:  # late beep is wrong beep
+                fired.append(reminder)
                 threading.Thread(target=play, args=(SOUNDS[reminder["sound"]], reminder["count"]), daemon=True).start()
         else:
+            fired.append(reminder)
             for i in range(reminder["count"]):
                 speak(reminder["text"], reminder["speed"], reminder["voice"])
 

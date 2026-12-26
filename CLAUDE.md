@@ -6,7 +6,7 @@ Windows only, Python standard library only, no pip packages (PyInstaller only to
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
 - `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose voice, show the clock. Starts the server of `rune_reminder.py`.
-- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. `src/ring.png`: 30 steps of the turning outer ring. All are also inside the exe.
+- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. `src/hands.png`: clock hands for the banner, they show the PC time. `src/ring.png`: 30 steps of the turning outer ring. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. All are also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
@@ -21,6 +21,9 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `README.md`: how to use the app, for users.
 
 ## How it works
+- One reminder line is called a rule.
+- A rule that plays glows gold in the table for 4 seconds: `rune_reminder.py` puts it in the list `fired`, `gui.py` takes it out. It glows also while muted.
+- The checkbox of a rule does the same as Disable / Enable. It needs "Save and apply", like all changes.
 - Dota sends only `map` (clock, match id, game state). The user chooses the hero in the window.
 - File name is the hero name in small letters, with `_` for spaces: Shadow Fiend is `shadow_fiend.txt`.
 - No hero file: `default.txt` is used. The first save in the window makes the hero file as a copy of it.

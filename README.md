@@ -29,6 +29,7 @@ No other packages are needed.
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
 **Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
 The clock picture at the top left shows the time of your PC, the big numbers on the right show the game clock.
+When a rule plays, its row glows gold for a few seconds, also while muted.
 Closing the window stops the app.
 
 ## Make an .exe (optional)
@@ -42,7 +43,7 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 
 ## Edit reminders in the window
 - **Add**, **Edit**, **Duplicate**, **Delete**: change the table. Double click = edit, Delete key = delete.
-- **Disable** / **Enable**: turn the selected reminder off or on, without deleting it. Disabled rows are gray.
+- **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key and the **Disable** / **Enable** button do the same for the selected rule. Rules that are off are gray.
 - **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
 - **Voice of file**: voice for all rows without their own voice.
 - **Save and apply**: saves the file. The app uses it at once, no restart.
@@ -90,7 +91,7 @@ Add voices in Windows Settings > Time & Language > Speech, then run `tts_options
 Not every Windows voice works in the app. `TTS_options.txt` shows the ones that do.
 
 ## Problems
-- **Window stays on "Waiting for match..."**: run `setup.bat`, check the launch option, restart Dota.
+- **Window stays on "WAITING FOR MATCH"**: run `setup.bat`, check the launch option, restart Dota.
 - **"Already running, or port is used by another program."**: the app is already open, or another program uses port 44444.
 - **"... reminders have a bad line."**: fix the red row in the window.
 - **Wrong reminders**: check the hero in the window.
