@@ -8,13 +8,15 @@ import threading
 import time
 import wave
 from array import array
+from functools import lru_cache
 from socketserver import StreamRequestHandler, TCPServer
 
 from tts_options import POWERSHELL, ROOT, read_options
 
 PORT = 44444
 REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
-BEEP_VOLUME = 0.5  # 0 to 1
+VOLUME = ROOT / "volume.txt"    # volume bar of the window, 0 to 100
+BEEP_VOLUME = 0.5  # 0 to 1, at volume 100
 
 LOST = 15  # seconds without data from Dota until the match counts as over. Dota can be silent for 12 seconds
 LOST_PAUSED = 45  # the same while paused: with an old .cfg Dota sends only every 30 seconds then
@@ -25,12 +27,22 @@ said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
-state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False}
+state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False, "volume": 100}
 sync = {"clock": 0, "time": 0, "heard": 0, "runs": False, "old": False}
 # exact clock at a PC time, time of last data, False = paused, True = last data was too old
 lock = threading.RLock()     # Dota data and run_clock() never work at the same time
 new_data = threading.Event()
 fired = []  # rules that just played, the window takes them out and lets them glow
+
+
+def read_volume():
+    try:
+        return max(0, min(100, int(VOLUME.read_text(encoding="utf-8"))))
+    except (OSError, ValueError):  # no file yet
+        return 100
+
+
+state["volume"] = read_volume()
 
 
 def read_time(text):
@@ -182,6 +194,15 @@ def make_sound(tone, seconds, count):
 
 BEEP_SOUND = make_sound(800, 0.25, 1)
 SOUNDS = {"beep": BEEP_SOUND, "ping": make_sound(1500, 0.15, 3)}  # words without quotes in the file
+HEAD = 44  # bytes before the samples in a wav file
+
+
+@lru_cache(maxsize=4)  # calculate again only if the volume changed
+def with_volume(sound, volume):
+    samples = array("h", sound[HEAD:])
+    return sound[:HEAD] + array("h", [sample * volume // 100 for sample in samples]).tobytes()
+
+
 sound_lock = threading.Lock()  # one sound at a time
 
 
@@ -194,7 +215,7 @@ def play(sound, count=1):
                     return
                 if i:
                     time.sleep(0.2)
-                winsound.PlaySound(sound, winsound.SND_MEMORY)
+                winsound.PlaySound(with_volume(sound, state["volume"]), winsound.SND_MEMORY)
         except RuntimeError as error:
             print("Sound ERROR:", error, flush=True)
 
@@ -211,11 +232,11 @@ def speak(text, speed=1, voice_name=""):
         "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
         "$default = $voice.Voice.Name; "
         "while ($line = [Console]::In.ReadLine()) { "
-        "$name, $rate, $text = $line -split '\\|', 3; "
+        "$name, $rate, $volume, $text = $line -split '\\|', 4; "
         "if (-not $name) { $name = $default }; "
         "try { $voice.SelectVoice($name) } "
         "catch { Write-Host 'Voice not found:' $name; $voice.SelectVoice($default) }; "
-        "$voice.Rate = $rate; $voice.Speak($text); [Console]::WriteLine('done') }"
+        "$voice.Rate = $rate; $voice.Volume = $volume; $voice.Speak($text); [Console]::WriteLine('done') }"
     )
     # Windows speed is -10 to 10, 10 = 3 times faster
     rate = max(-10, min(10, round(10 * math.log(speed, 3))))
@@ -228,7 +249,7 @@ def speak(text, speed=1, voice_name=""):
                 [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-        voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{text}\n")
+        voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{state['volume']}|{text}\n")
         voice.stdin.flush()
         for answer in voice.stdout:  # ends if PowerShell died, the next text starts it again
             if answer.strip() == "done":

@@ -9,7 +9,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner_day.png`, `src/banner_night.png`: picture on top of the window, own drawing, follows day and night of the game, night if no match. It has an orrery that works as a clock: `src/planets.png` are its planets, inner = hour, middle = minute, outer = second of the PC time, 12 at the top. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. `src/digits.png`: glowing Consolas digits of the game clock. `src/sun.png`, `src/moon.png`: day and night. `src/icons.png`: icons of the buttons, `src/mixed.png`: box in the header if only some rules are on. All are also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
-- `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
+- `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time, `volume.txt`: volume 0 to 100 (both not in git).
 - `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `src/tts_options.py` to fill it, old ids stay the same.
 - `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms, and at least every second (`heartbeat`), so a pause or disconnect is noticed. `src/setup.py` copies it to the Dota folder.
 - `setup.bat`: runs `src/setup.py` (Dota config, launch option check, autostart).
@@ -40,7 +40,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - A disabled reminder is a row with `//` in front and at least 6 `|`, so other comments are not shown. The window shows it in gray.
 - Cells are edited in the table: one click or Enter opens a field over the cell (`editor`). Rows can be dragged. Duplicate and Delete are icons on a canvas beside the table (`row_icons`), because a ttk table can not show pictures there. Delete asks first.
 - Add makes a row without text below the selected one. A row without text is always disabled, it turns on when it gets a text.
-- Mute silences everything at once and is not saved.
+- Mute silences everything at once and is not saved. The volume bar beside it changes beeps and speech, from the next one on. 100 = as loud as the files and voices are.
 - Closing the window stops the app.
 - Restart Dota after changing the config.
 - "Clock is 0 seconds." at 0:00 is in the code, to check sync. All other reminders are in the files.

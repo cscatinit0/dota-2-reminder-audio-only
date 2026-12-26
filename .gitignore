@@ -1,5 +1,6 @@
 __pycache__/
 last_hero.txt
+volume.txt
 .root
 build/
 *.exe

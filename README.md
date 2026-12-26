@@ -30,6 +30,7 @@ No other packages are needed.
 
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
 **Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
+The **volume bar** beside it changes the volume of beeps and speech: click, drag, or use the mouse wheel. You hear a beep to check it, and the app remembers it.
 The picture at the top left is an orrery that shows the time of your PC: inner planet = hour, middle = minute, outer = second, 12 is at the top. The big numbers on the right show the game clock. The banner changes with day and night of the game.
 The sun or moon beside the game clock shows if it is day or night in the match, as Dota reports it.
 When a rule plays, its row glows gold for a few seconds, also while muted.
@@ -109,7 +110,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - **"Already running, or port is used by another program."**: the app is already open, or another program uses port 44444.
 - **"... reminders have a bad line."**: fix the red row in the window.
 - **Wrong reminders**: check the hero in the window.
-- **No sound**: check that the app is not muted, and check the volume of Python and PowerShell in the Windows volume mixer.
+- **No sound**: check that the app is not muted and the volume bar is not at 0%, and check the volume of Python and PowerShell in the Windows volume mixer.
 - **App does not open**: open a terminal in the app folder and run `python src\gui.py`, it shows the error.
 
 ## Files

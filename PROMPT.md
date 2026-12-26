@@ -14,7 +14,7 @@ Python code in `src`, all other files in the project folder.
 - `start.pyw`: runs `src/gui.py` without any console window. `start.bat`: the same with `pythonw`, a console flashes for a moment. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
 - `heroes.txt`: all Dota 2 hero names, one per line
-- `last_hero.txt`: hero chosen last time
+- `last_hero.txt`: hero chosen last time, `volume.txt`: volume of the app
 - `TTS_options.txt`: installed voices with ids
 - `src/tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
 - `gamestate_integration_runes.cfg`: Dota config
@@ -26,7 +26,7 @@ Python code in `src`, all other files in the project folder.
 - `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
 - `AGENTS.md`: one line that points to `CLAUDE.md`
-- `.gitignore`: `__pycache__/`, `last_hero.txt`, `build/`, `*.exe`
+- `.gitignore`: `__pycache__/`, `last_hero.txt`, `volume.txt`, `build/`, `*.exe`
 
 Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause` (no `pause` in `start.bat`).
 `setup.bat` also stops with a message if Python is not installed.
@@ -126,7 +126,7 @@ The app runs beside a game, so it must use very little CPU.
 
 ## Window
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
-- Top: hero combobox, "Default TTS" (the `TTS:` line of the file), and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
+- Top: hero combobox, "Default TTS" (the `TTS:` line of the file), and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock. Left of the button a volume bar, 0 to 100%, for beeps and speech. Click, drag or mouse wheel. Remember it, and beep once after a change.
 - Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
 - Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn orrery, day sky with clouds or night sky with stars like in the game (night if no match), hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). White digits with a teal glow, from pictures, because tkinter can not blur. Sun or moon beside it: night if `nightstalker_night` is true or `daytime` is false in Dota's `map` data, never count minutes, because some heroes change day and night. The planets of the orrery move and show hour, minute and second of the PC time.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.

@@ -4,6 +4,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 import tkinter as tk
 from ctypes.wintypes import POINT
@@ -33,6 +34,7 @@ ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
+VOLUME_WIDTH = 140
 GLOW_TIME = 4  # seconds that a rule glows after it played
 TICK = 250     # milliseconds. How often the window looks for something new to draw
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
@@ -323,6 +325,16 @@ class Window(tk.Tk):
 
         self.mute_button = self.icon_button(top, "Mute", self.mute)
         self.mute_button.pack(side="right")
+        self.volume_text = ttk.Label(top, width=5, anchor="e", style="Dim.TLabel")
+        self.volume_text.pack(side="right", padx=(0, 10))
+        self.volume_bar = tk.Canvas(top, width=VOLUME_WIDTH, height=24, background=theme.BACK, highlightthickness=0, cursor="hand2")
+        self.volume_bar.pack(side="right")
+        self.set_volume(app.state["volume"])
+        self.volume_bar.bind("<Button-1>", self.drag_volume)
+        self.volume_bar.bind("<B1-Motion>", self.drag_volume)
+        self.volume_bar.bind("<ButtonRelease-1>", lambda event: self.save_volume())
+        self.volume_bar.bind("<MouseWheel>", self.wheel_volume)
+        theme.Tip(self.volume_bar, "Volume")
 
         bottom = ttk.Frame(self, padding=(12, 10))
         bottom.pack(side="bottom", fill="x")
@@ -835,6 +847,29 @@ class Window(tk.Tk):
         self.mute_button["image"] = self.icons[self.mute_button["text"]]
         self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "Icon.TButton"
         self.show_status()
+
+    def set_volume(self, volume):
+        """Draw the bar. The next sound or text uses the new volume."""
+        app.state["volume"] = volume = max(0, min(100, round(volume)))
+        self.volume_text["text"] = f"{volume}%"
+        x = 8 + (VOLUME_WIDTH - 16) * volume / 100
+        self.volume_bar.delete("all")
+        self.volume_bar.create_line(8, 12, VOLUME_WIDTH - 8, 12, width=6, capstyle="round", fill=theme.LINE)
+        self.volume_bar.create_line(8, 12, x, 12, width=6, capstyle="round", fill=theme.GOLD)
+        self.volume_bar.create_oval(x - 6, 6, x + 6, 18, fill=theme.TEXT, outline=theme.BACK)
+
+    def drag_volume(self, event):
+        self.set_volume(100 * (event.x - 8) / (VOLUME_WIDTH - 16))
+
+    def wheel_volume(self, event):
+        self.set_volume(app.state["volume"] + (5 if event.delta > 0 else -5))
+        self.save_volume()
+
+    def save_volume(self):
+        """Keep it for the next start, and beep to hear how loud it is."""
+        if app.state["volume"] != app.read_volume():
+            app.VOLUME.write_text(str(app.state["volume"]), encoding="utf-8")
+            threading.Thread(target=app.play, args=(app.BEEP_SOUND,), daemon=True).start()
 
     def show_status(self, problem="", hint=""):
         self.status["text"] = problem or hint or ("MUTED" if app.state["muted"] else "")
