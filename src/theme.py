@@ -50,6 +50,7 @@ def use(window):
 
     style.configure("Treeview", background=PANEL, rowheight=28, borderwidth=0)
     style.layout("Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"sticky": ""})]})])
+    style.configure("Treeview.Item", padding=(8, 0, 0, 0))  # checkboxes exactly below the one in the header
     style.map("Treeview", background=[], foreground=[])  # the tags of add_row_colors do it
     style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Segoe UI Semibold", 10), padding=(6, 6),
                     bordercolor=LINE, lightcolor=BACK, darkcolor=BACK)
