@@ -12,13 +12,14 @@
 TTS: 4
 
 reminder                   | start | end   | interval  | reading speed | count | voice |
-"60  Ping  Prognosticate!" | 05:00 | inf   | 02:00     |               |       |   1   |
+"60  Ping  Prognosticate!" | 05:00 | inf   | 02:00     |               |       | 1     |
 "30  Ping  Prognosticate!" | 05:30 | inf   | 02:00     |               |       |   1   |
 "15  Ping  Prognosticate!" | 05:45 | inf   | 02:00     |               |       |   1   |
-beep                       | 01:59 | inf   | 02:00     |               |       |       |
+beep                       | 01:59 | inf   | 02:00     |               | 2     |       |
 "now Ping  Prognosticate!" | 06:00 | inf   | 02:00     |               |       |   3   |
 "Gank mid."                | 05:00 | inf   | 02:00     |               |       | 4     |
 "30  Lotus."               | 02:30 | 10:00 | 03:00     |               |       |       |
 "10  Lotus."               | 02:50 | 10:00 | 03:00     |               |       |       |
 "now Lotus."               | 02:55 | 10:00 | 03:00     |               |       |       |
-"60 Wisdon"                | 06:00 | inf   | 7:00      |               |       |       |
+"60 Wisdon"                | 06:00 | inf   | 7:00      |               |       | 4     |
+"30 Wisdon"                | 06:30 | inf   | 7:00      |               |       | 4     |
