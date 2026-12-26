@@ -10,6 +10,7 @@ LINE = "#26405a"      # borders
 TEXT = "#dce8ea"
 DIM = "#7f95a5"       # help
 FAINT = "#546879"     # disabled and ended rules
+DAY_TITLE = "#fff0bf"  # gold is too dark on the day banner
 GOLD = "#dcb765"
 TEAL = "#63dfe4"
 SELECTED = "#1d5563"

@@ -6,7 +6,7 @@ Windows only, Python standard library only, no pip packages (PyInstaller only to
 ## Files
 Python code is in `src`, everything the user opens or edits is in the project folder.
 - `src/gui.py`: the window (tkinter): choose hero, add, edit, duplicate, delete, enable, disable reminders, mute, choose default TTS, show the clock. Starts the server of `rune_reminder.py`.
-- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner.png`: picture on top of the window, own drawing. It has a broken orrery that works as a clock: `src/planets.png` are its planets, inner = hour, middle = minute, outer = second of the PC time, 12 at the top. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. `src/digits.png`: glowing Consolas digits of the game clock. `src/sun.png`, `src/moon.png`: day and night. `src/icons.png`: icons of the buttons, `src/mixed.png`: box in the header if only some rules are on. All are also inside the exe.
+- `src/theme.py`: colors and style of the window (dark blue, teal, gold, like Oracle). `src/banner_day.png`, `src/banner_night.png`: picture on top of the window, own drawing, follows day and night of the game, night if no match. It has an orrery that works as a clock: `src/planets.png` are its planets, inner = hour, middle = minute, outer = second of the PC time, 12 at the top. `src/checked.png`, `src/unchecked.png`: checkbox of a rule. `src/digits.png`: glowing Consolas digits of the game clock. `src/sun.png`, `src/moon.png`: day and night. `src/icons.png`: icons of the buttons, `src/mixed.png`: box in the header if only some rules are on. All are also inside the exe.
 - `src/rune_reminder.py`: the reminders. Local server on port 44444 gets data from Dota, then beeps or speaks.
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
@@ -16,7 +16,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder with PyInstaller, installed only in `build/venv`. The exe reads reminders and settings next to it. `build` and the exe are not in git.
-- `icon.ico`: icon of the window and the exe, own drawing: broken orrery like the one of Oracle, open ring, red gems, glowing crack. After changing it, run `build.bat`.
+- `icon.ico`: icon of the window and the exe, own drawing: orrery like the one of Oracle, closed ring with red gems, moon crescent at the bottom left of the sun. After changing it, run `build.bat`.
 - `icon.svg`: animated version of the icon for browsers and the README. Tkinter can not show SVG, so the app uses the pictures in `src`.
 - `README.md`: how to use the app, for users.
 

@@ -28,7 +28,7 @@ No other packages are needed.
 
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
 **Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
-The picture at the top left is an orrery that shows the time of your PC: inner planet = hour, middle = minute, outer = second, 12 is at the top. The big numbers on the right show the game clock.
+The picture at the top left is an orrery that shows the time of your PC: inner planet = hour, middle = minute, outer = second, 12 is at the top. The big numbers on the right show the game clock. The banner changes with day and night of the game.
 The sun or moon beside the game clock shows if it is day or night in the match, as Dota reports it.
 When a rule plays, its row glows gold for a few seconds, also while muted.
 Closing the window stops the app.

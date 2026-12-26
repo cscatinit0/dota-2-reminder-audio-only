@@ -15,7 +15,8 @@ from tts_options import read_options
 
 HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
-BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
+BANNER_DAY = Path(__file__).parent / "banner_day.png"  # inside the .exe too
+BANNER_NIGHT = Path(__file__).parent / "banner_night.png"
 PLANETS = Path(__file__).parent / "planets.png"  # planets of the orrery in the banner: hour, minute, second
 PLANET_SIZE = 21                               # width and height of one planet picture
 ORBITS = [13.5, 19.5, 25.3]                    # distance of the planets from the middle
@@ -310,8 +311,9 @@ class Window(tk.Tk):
 
         self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
         self.banner.pack(fill="x")
-        self.picture = tk.PhotoImage(file=BANNER)
-        self.banner.create_image(0, 0, image=self.picture, anchor="nw")
+        self.day_picture = tk.PhotoImage(file=BANNER_DAY)
+        self.night_picture = tk.PhotoImage(file=BANNER_NIGHT)
+        self.sky = self.banner.create_image(0, 0, image=self.night_picture, anchor="nw")
         sheet = tk.PhotoImage(file=PLANETS)
         self.planet_pictures = [tk.PhotoImage(width=PLANET_SIZE, height=PLANET_SIZE) for orbit in ORBITS]
         for column, picture in enumerate(self.planet_pictures):
@@ -452,13 +454,18 @@ class Window(tk.Tk):
             self.banner.coords(planet, MIDDLE[0] + math.sin(angle) * orbit, MIDDLE[1] - math.cos(angle) * orbit)
 
     def show_clock(self, text):
-        """Game clock in glowing digits, and sun or moon beside it."""
+        """Game clock in glowing digits, sun or moon beside it, and the banner of day or night. No match = night."""
         if text != self.clock_shown:
             self.clock_shown = text
             for row in [0, 1]:
                 for place, char in zip(self.places[row], text[::-1].ljust(7)):
                     self.banner.itemconfigure(place, image=self.digits.get((row, char), ""))
-        icon = {True: self.sun, False: self.moon, None: ""}[app.state["day"]]
+        day = app.state["day"]
+        self.banner.itemconfigure(self.sky, image=self.day_picture if day else self.night_picture)
+        self.banner.itemconfigure(self.hero_text, fill=theme.DAY_TITLE if day else theme.GOLD)
+        self.banner.itemconfigure(self.clock_caption, fill=theme.DAY_TITLE if day else theme.GOLD)
+        self.banner.itemconfigure(self.file_text, fill=theme.TEXT if day else theme.DIM)
+        icon = {True: self.sun, False: self.moon, None: ""}[day]
         self.banner.itemconfigure(self.day_icon, image=icon)
         self.banner.coords(self.day_icon, self.banner.coords(self.clock_caption)[0] - len(text) * DIGIT_STEP - 30, 51)
 
