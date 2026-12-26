@@ -9,7 +9,7 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 ## Files
 Python code in `src`, all other files in the project folder.
 - `src/gui.py`: the window, it also starts the server
-- `src/theme.py`: colors and ttk style of the window. `src/banner.png`: picture on top, put it inside the exe too
+- `src/theme.py`: colors and ttk style of the window. `src/banner.png`: picture on top, `src/hands.png`: 60 minute hands and 60 hour hands, turned by 6 degrees each. Put both inside the exe too
 - `src/rune_reminder.py`: server, timing, sound and speech
 - `start.pyw`: runs `src/gui.py` without any console window. `start.bat`: the same with `pythonw`, a console flashes for a moment. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
@@ -120,7 +120,7 @@ When it runs again, old voices keep their id and new voices get the next free id
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
 - Top: hero combobox, voice of the file, and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
 - Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
-- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock on the right.
+- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock on the right. The hands of the drawn clock show the PC time.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
 - Bottom: Add, Edit, Duplicate, Delete, Enable / Disable, Undo, Redo, "Save and apply", and on the right: clock and file in use, or "Waiting for match...".

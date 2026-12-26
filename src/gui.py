@@ -3,6 +3,7 @@ import ctypes
 import os
 import re
 import sys
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -14,6 +15,8 @@ from tts_options import read_options
 HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
+HANDS = Path(__file__).parent / "hands.png"    # 60 minute hands, below them 60 hour hands
+HAND_SIZE = 76                                 # width and height of one hand picture
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "voice"]
 WIDTHS = [484, 80, 80, 90, 130, 80, 80]
 HELP = """beep or ping = sound, other text is spoken
@@ -280,6 +283,10 @@ class Window(tk.Tk):
         self.banner.pack(fill="x")
         self.picture = tk.PhotoImage(file=BANNER)
         self.banner.create_image(0, 0, image=self.picture, anchor="nw")
+        self.hands = tk.PhotoImage(file=HANDS)
+        self.time_shown = None  # (hour, minute) that the hands show
+        self.time_picture = tk.PhotoImage(width=HAND_SIZE, height=HAND_SIZE)
+        self.banner.create_image(12, 6, image=self.time_picture, anchor="nw")
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
         self.clock_text = self.banner.create_text(0, 44, anchor="e", font=theme.CLOCK_FONT, fill=theme.TEAL)
@@ -366,8 +373,21 @@ class Window(tk.Tk):
         except tk.TclError:  # icon file is missing
             pass
 
+    def show_time(self):
+        """The hands of the clock in the banner show the time of the PC."""
+        now = time.localtime()
+        if (now.tm_hour, now.tm_min) == self.time_shown:
+            return
+        self.time_shown = (now.tm_hour, now.tm_min)
+        self.time_picture.blank()
+        hour = now.tm_hour % 12 * 5 + now.tm_min // 12
+        for row, number in [(1, hour), (0, now.tm_min)]:  # minute hand on top
+            x, y = number * HAND_SIZE, row * HAND_SIZE
+            self.tk.call(self.time_picture, "copy", self.hands, "-from", x, y, x + HAND_SIZE, y + HAND_SIZE)
+
     def update_window(self):
         """Every half second: show the clock, and changes made in another editor."""
+        self.show_time()
         self.hero_box["values"] = hero_list()
         clock = app.state["clock"]
         if clock is None:

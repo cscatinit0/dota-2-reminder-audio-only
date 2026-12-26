@@ -26,6 +26,7 @@ No other packages are needed.
 
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
 **Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
+The clock picture at the top left shows the time of your PC, the big numbers on the right show the game clock.
 Closing the window stops the app.
 
 ## Make an .exe (optional)
