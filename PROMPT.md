@@ -49,7 +49,7 @@ Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
 }
 ```
 
-- Used fields: `map.clock_time`, `map.matchid`, `map.game_state`. `map` can be missing.
+- Used fields: `map.clock_time`, `map.matchid`, `map.game_state`, `map.paused`. `map` can be missing.
 - Clock is negative before 0:00.
 - Run reminders only when `game_state` is `DOTA_GAMERULES_STATE_PRE_GAME` or `DOTA_GAMERULES_STATE_GAME_IN_PROGRESS`.
 - Answer 200 first, then do the work.
@@ -85,6 +85,7 @@ beep         | 00:00 | inf | 00:15     |               |       |       |
 - Bad row (bad time, unknown id, unknown word without quotes): skip it, print it, and say "oracle reminders have a bad line."
 
 ## Timing
+- Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. Stop it while `map.paused` is true. No data for 45 seconds: no match.
 - Every reminder plays once per due time. Remember what was already played.
 - The clock can jump: speech can be up to 5 seconds late, a sound only 2 seconds. Later than that: skip it.
 - New match id: forget what was played. Same id after a disconnect: keep it.

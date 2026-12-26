@@ -27,6 +27,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - A rule that plays glows gold in the table for 4 seconds: `rune_reminder.py` puts it in the list `fired`, `gui.py` takes it out. It glows also while muted.
 - The checkbox of a rule turns it on or off, the box in the header does it for all. It needs "Save and apply", like all changes.
 - Low CPU, because Dota needs it: the window has one timer, `tick()` in `gui.py`, 4 times per second. It draws only what changed, and nothing while the window is minimized or covered by one other window, like Dota (`is_covered`). Tk draws the whole table or banner again for every change, also if the new value is the same, so compare first.
+- Dota sends the clock up to 0.6 seconds late, and about once per minute it sends nothing for 11 seconds while the game goes on (measured in a real match). So `run_clock()` in `rune_reminder.py` counts the seconds itself and plays the rules, and every message of Dota corrects it (`set_clock`). It stops while the game is paused. After 45 seconds without data the match counts as over.
 - The server sleeps until Dota sends data.
 - Disabled rules and rules that will not play again in this match (`is_ended`) are dim.
 - The table shows the columns in another order than the file (`SHOWN` and `COLUMNS` in `gui.py`), and calls the `voice` column TTS. The file format did not change.

@@ -16,11 +16,16 @@ PORT = 44444
 REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
 BEEP_VOLUME = 0.5  # 0 to 1
 
+LOST = 45  # seconds without data from Dota until the match counts as over. Dota sends at least every 30 seconds
+
 said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
 state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False}
+sync = {"clock": 0, "time": 0, "heard": 0, "runs": False}  # exact clock at a PC time, last data of Dota, False = paused
+lock = threading.RLock()     # Dota data and run_clock() never work at the same time
+new_data = threading.Event()
 fired = []  # rules that just played, the window takes them out and lets them glow
 
 
@@ -112,11 +117,6 @@ def is_due(name, event_time, clock):
 
 def check(clock):
     """Return text to speak, or empty string."""
-    global last_clock
-    # bot and demo games have match id 0: new match = clock went back
-    if last_match == "0" and clock < last_clock - 5:
-        said.clear()
-    last_clock = clock
     # read the real clock at game start, to confirm sync
     return f"Clock is {clock} seconds." if is_due("start", 0, clock) else ""
 
@@ -218,8 +218,60 @@ def speak(text, speed=1, voice_name=""):
         voice.stdin.flush()
 
 
+def exact_clock():
+    """Game clock right now, with parts of a second."""
+    return sync["clock"] + (time.monotonic() - sync["time"] if sync["runs"] else 0)
+
+
+def set_clock(clock, paused):
+    """Correct our own clock with the one of Dota. 100 from Dota means 100.0 to 100.99, and it comes a bit late."""
+    exact = exact_clock()
+    if paused or state["clock"] is None or not clock <= exact < clock + 1.3:
+        exact = clock
+    now = time.monotonic()
+    sync.update(clock=exact, time=now, heard=now, runs=not paused)
+
+
+def next_second():
+    """Seconds until the game clock changes, or None if it does not run."""
+    return 1 - exact_clock() % 1 if state["clock"] is not None and sync["runs"] else None
+
+
+def run_clock():
+    """Dota sometimes sends nothing for more than 10 seconds. So count the seconds here, Dota only corrects them."""
+    while True:
+        new_data.wait(next_second())
+        new_data.clear()
+        with lock:
+            if state["clock"] is None:
+                continue
+            if time.monotonic() - sync["heard"] > LOST:  # Dota was closed
+                state["clock"] = state["day"] = None
+                continue
+            clock = math.floor(exact_clock())
+            if clock != state["clock"]:
+                state["clock"] = clock
+                try:
+                    play_due(clock)
+                except OSError as error:  # PowerShell died, the next text starts it again
+                    print(error, flush=True)
+
+
+def play_due(clock, ready=""):
+    text = f"{ready} {check(clock)}".strip()
+    if text:
+        speak(text)
+    run_reminders(clock)
+
+
 def handle(data):
-    global last_match
+    with lock:
+        read_data(data)
+    new_data.set()
+
+
+def read_data(data):
+    global last_match, last_clock
     game = data.get("map") or {}
     # pre game = 90 seconds before 0:00
     playing = game.get("game_state") in [
@@ -235,6 +287,10 @@ def handle(data):
     if match != last_match:  # same id after disconnect: keep everything
         said.clear()
         last_match = match
+    # bot and demo games have match id 0: new match = clock went back
+    if match == "0" and clock < last_clock - 5:
+        said.clear()
+    last_clock = clock
     hero = state["hero"]  # chosen in the window
     ready = ""
     if state["clock"] is None:  # match start
@@ -243,13 +299,11 @@ def handle(data):
         ready = load_reminders(hero)
         if ready.endswith("ready."):
             ready = ""
-    state["clock"] = clock
+    set_clock(clock, game.get("paused"))
+    state["clock"] = clock = math.floor(exact_clock())
     # Dota says if it is day. Do not count minutes: Night Stalker and other heroes change day and night
     state["day"] = game["daytime"] and not game.get("nightstalker_night") if "daytime" in game else None
-    text = f"{ready} {check(clock)}".strip()
-    if text:
-        speak(text)
-    run_reminders(clock)
+    play_due(clock, ready)
 
 
 class Handler(StreamRequestHandler):
@@ -263,7 +317,7 @@ class Handler(StreamRequestHandler):
             if name.lower() == b"content-length":
                 size = int(value)
         body = self.rfile.read(size)
-        self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        self.wfile.write(b"HTTP/1.0 200 OK\r\n\r\n")
         if body:
             handle(json.loads(body))
 
@@ -279,5 +333,6 @@ def start_server():
     print("Sound test: you should hear 1 beep", flush=True)
     threading.Thread(target=play, args=(BEEP_SOUND,), daemon=True).start()
     print("Waiting for match...", flush=True)
+    threading.Thread(target=run_clock, daemon=True).start()
     threading.Thread(target=server.serve_forever, args=(None,), daemon=True).start()  # None = sleep until Dota sends data
     return True

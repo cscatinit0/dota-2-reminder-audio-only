@@ -455,7 +455,8 @@ class Window(tk.Tk):
 
     def tick(self):
         """Four times per second. Draws nothing while nobody can see the window, because Dota needs the CPU."""
-        self.after(TICK, self.tick)
+        wait = app.next_second()  # look right after the game clock changed, so it is never late
+        self.after(TICK if wait is None else min(TICK, int(wait * 1000) + 20), self.tick)
         while app.fired:
             rule = app.fired.pop(0)
             self.glowing.update({number: time.monotonic() for number in self.rules if self.rules[number] == rule})
