@@ -11,7 +11,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `reminders/<hero>.txt`: reminders of one hero. `reminders/default.txt`: heroes without a file. The user edits these.
 - `heroes.txt`: names for the hero list. `last_hero.txt`: hero chosen last time (not in git).
 - `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `src/tts_options.py` to fill it, old ids stay the same.
-- `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms. `src/setup.py` copies it to the Dota folder.
+- `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms, and at least every second (`heartbeat`), so a pause or disconnect is noticed. `src/setup.py` copies it to the Dota folder.
 - `setup.bat`: runs `src/setup.py` (Dota config, launch option check, autostart).
 - `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
 - `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
@@ -27,7 +27,7 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - A rule that plays glows gold in the table for 4 seconds: `rune_reminder.py` puts it in the list `fired`, `gui.py` takes it out. It glows also while muted.
 - The checkbox of a rule turns it on or off, the box in the header does it for all. It needs "Save and apply", like all changes.
 - Low CPU, because Dota needs it: the window has one timer, `tick()` in `gui.py`, 4 times per second. It draws only what changed, and nothing while the window is minimized or covered by one other window, like Dota (`is_covered`). Tk draws the whole table or banner again for every change, also if the new value is the same, so compare first.
-- Dota sends the clock up to 0.6 seconds late, and about once per minute it sends nothing for 11 seconds while the game goes on, then first one old clock (measured in a real match, our server is not the cause). So `run_clock()` in `rune_reminder.py` counts the seconds itself and plays the rules, and every message of Dota corrects it (`set_clock`), except the old one. It stops while the game is paused. After 45 seconds without data the match counts as over.
+- Dota sends the clock up to 0.6 seconds late, and about once per minute it sends nothing for 11 seconds while the game goes on, then first one old clock (measured in a real match, our server is not the cause). So `run_clock()` in `rune_reminder.py` counts the seconds itself and plays the rules, and every message of Dota corrects it (`set_clock`), except the old one. It stops while the game is paused, or if Dota repeats the same clock. After 15 seconds without data (45 while paused) the match counts as over.
 - The server sleeps until Dota sends data.
 - Disabled rules and rules that will not play again in this match (`is_ended`) are dim.
 - The table shows the columns in another order than the file (`SHOWN` and `COLUMNS` in `gui.py`), and calls the `voice` column TTS. The file format did not change.

@@ -16,7 +16,8 @@ PORT = 44444
 REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
 BEEP_VOLUME = 0.5  # 0 to 1
 
-LOST = 45  # seconds without data from Dota until the match counts as over. Dota sends at least every 30 seconds
+LOST = 15  # seconds without data from Dota until the match counts as over. Dota can be silent for 12 seconds
+LOST_PAUSED = 45  # the same while paused: with an old .cfg Dota sends only every 30 seconds then
 
 said = set()
 last_clock = 0
@@ -240,12 +241,12 @@ def next_second():
 def run_clock():
     """Dota sometimes sends nothing for more than 10 seconds. So count the seconds here, Dota only corrects them."""
     while True:
-        new_data.wait(next_second())
+        new_data.wait(next_second() or (5 if state["clock"] is not None else None))  # paused: 5, no match: sleep
         new_data.clear()
         with lock:
             if state["clock"] is None:
                 continue
-            if time.monotonic() - sync["heard"] > LOST:  # Dota was closed
+            if time.monotonic() - sync["heard"] > (LOST if sync["runs"] else LOST_PAUSED):  # disconnected, or Dota was closed
                 state["clock"] = state["day"] = None
                 continue
             clock = math.floor(exact_clock())
@@ -290,6 +291,7 @@ def read_data(data):
     sync["old"] = behind and not sync["old"]
     if sync["old"]:
         return
+    stopped = game.get("paused") or clock == last_clock and (behind or not sync["runs"])  # Dota repeats the same clock: it does not run
     if match != last_match:  # same id after disconnect: keep everything
         said.clear()
         last_match = match
@@ -305,7 +307,7 @@ def read_data(data):
         ready = load_reminders(hero)
         if ready.endswith("ready."):
             ready = ""
-    set_clock(clock, game.get("paused"))
+    set_clock(clock, stopped)
     state["clock"] = clock = math.floor(exact_clock())
     # Dota says if it is day. Do not count minutes: Night Stalker and other heroes change day and night
     state["day"] = game["daytime"] and not game.get("nightstalker_night") if "daytime" in game else None
