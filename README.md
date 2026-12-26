@@ -82,6 +82,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - **"... reminders have a bad line."**: fix the red row in the window.
 - **Wrong reminders**: check the hero in the window.
 - **No sound**: check that the app is not muted, and check the volume of Python and PowerShell in the Windows volume mixer.
+- **App does not open**: open a terminal in the app folder and run `python src\gui.py`, it shows the error.
 
 ## Files
 - `start.bat`: starts the app

@@ -199,7 +199,8 @@ def speak(text, speed=1, voice_name=""):
     with voice_lock:
         if voice is None or voice.poll() is not None:
             voice = subprocess.Popen(
-                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, text=True
+                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
             )
         voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{text}\n")
         voice.stdin.flush()

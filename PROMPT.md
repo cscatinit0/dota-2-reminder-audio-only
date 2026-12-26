@@ -10,7 +10,7 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 Python code in `src`, all other files in the project folder.
 - `src/gui.py`: the window, it also starts the server
 - `src/rune_reminder.py`: server, timing, sound and speech
-- `start.bat`: runs `src/gui.py`
+- `start.bat`: runs `src/gui.py` with `pythonw` and closes, so no console window stays open. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
 - `heroes.txt`: all Dota 2 hero names, one per line
 - `last_hero.txt`: hero chosen last time
@@ -23,7 +23,7 @@ Python code in `src`, all other files in the project folder.
 - `AGENTS.md`: one line that points to `CLAUDE.md`
 - `.gitignore`: `__pycache__/`, `last_hero.txt`
 
-Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause`.
+Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause` (no `pause` in `start.bat`).
 `setup.bat` also stops with a message if Python is not installed.
 
 ## Data from Dota (Game State Integration)
