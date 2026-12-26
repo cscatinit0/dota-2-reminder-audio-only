@@ -17,6 +17,11 @@ LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
 HANDS = Path(__file__).parent / "hands.png"    # 60 minute hands, below them 60 hour hands
 RING = Path(__file__).parent / "ring.png"      # outer ring of the clock, 30 steps until it looks the same again
+DIGITS = Path(__file__).parent / "digits.png"  # glowing Consolas digits: light on top, white digits below it
+DIGIT_WIDTH, DIGIT_HEIGHT = 48, 68             # one digit with its light
+DIGIT_STEP = 24                                # from one digit to the next, the light overlaps
+SUN = Path(__file__).parent / "sun.png"
+MOON = Path(__file__).parent / "moon.png"
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
 GLOW_TIME = 4  # seconds that a rule glows after it played
@@ -297,12 +302,22 @@ class Window(tk.Tk):
         self.banner.create_image(12, 6, image=self.time_picture, anchor="nw")
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
-        # game clock: small caption, numbers with a soft shadow. All have the tag "clock" and stay on the right
-        self.clock_caption = self.banner.create_text(-4, 20, anchor="e", font=theme.CAPTION_FONT, fill=theme.GOLD, tags="clock")
-        self.clock_shadow = self.banner.create_text(2, 52, anchor="e", font=theme.CLOCK_FONT, fill="#0f4650", tags="clock")
-        self.clock_text = self.banner.create_text(0, 50, anchor="e", font=theme.CLOCK_FONT, fill=theme.TEAL, tags="clock")
+        # game clock with a sun or moon on its left. All have the tag "clock" and stay on the right
+        digits = tk.PhotoImage(file=DIGITS)
+        self.digits = {}  # (0 = light or 1 = digit, character) -> picture
+        for row in [0, 1]:
+            for column, char in enumerate("0123456789:-"):
+                self.digits[row, char] = tk.PhotoImage(width=DIGIT_WIDTH, height=DIGIT_HEIGHT)
+                self.copy_picture(digits, column, row, DIGIT_WIDTH, DIGIT_HEIGHT, self.digits[row, char])
+        self.sun = tk.PhotoImage(file=SUN)
+        self.moon = tk.PhotoImage(file=MOON)
+        self.clock_shown = ""
+        self.clock_caption = self.banner.create_text(0, 18, anchor="e", font=theme.CAPTION_FONT, fill=theme.GOLD, tags="clock")
+        # 7 places for characters, from right to left. Light of all digits is behind the digits
+        self.places = [[self.banner.create_image(-DIGIT_STEP * i - DIGIT_STEP // 2, 51, tags="clock") for i in range(7)] for row in [0, 1]]
+        self.day_icon = self.banner.create_image(0, 51, tags="clock")
         self.banner.bind("<Configure>", lambda event: self.banner.move(
-            "clock", event.width - 22 - self.banner.coords(self.clock_text)[0], 0))
+            "clock", event.width - 24 - self.banner.coords(self.clock_caption)[0], 0))
 
         top = ttk.Frame(self, padding=(12, 10))
         top.pack(fill="x")
@@ -403,7 +418,18 @@ class Window(tk.Tk):
         self.time_picture.blank()
         hour = now.tm_hour % 12 * 5 + now.tm_min // 12
         for row, number in [(1, hour), (0, now.tm_min)]:  # minute hand on top
-            self.copy_picture(self.hands, number, row, self.time_picture)
+            self.copy_picture(self.hands, number, row, CLOCK_SIZE, CLOCK_SIZE, self.time_picture)
+
+    def show_clock(self, text):
+        """Game clock in glowing digits, and sun or moon beside it."""
+        if text != self.clock_shown:
+            self.clock_shown = text
+            for row in [0, 1]:
+                for place, char in zip(self.places[row], text[::-1].ljust(7)):
+                    self.banner.itemconfigure(place, image=self.digits.get((row, char), ""))
+        icon = {True: self.sun, False: self.moon, None: ""}[app.state["day"]]
+        self.banner.itemconfigure(self.day_icon, image=icon)
+        self.banner.coords(self.day_icon, self.banner.coords(self.clock_caption)[0] - len(text) * DIGIT_STEP - 30, 51)
 
     def click(self, event):
         """Click on a checkbox: rule on or off."""
@@ -446,14 +472,14 @@ class Window(tk.Tk):
         self.glow()
         if self.state() != "iconic":  # no work while minimized
             self.ring_picture.blank()
-            self.copy_picture(self.ring, self.ring_step, 0, self.ring_picture)
+            self.copy_picture(self.ring, self.ring_step, 0, CLOCK_SIZE, CLOCK_SIZE, self.ring_picture)
             self.ring_step = (self.ring_step + 1) % 30
         self.after(100, self.animate)
 
-    def copy_picture(self, sheet, column, row, target):
+    def copy_picture(self, sheet, column, row, width, height, target):
         """Copy one small picture out of a sheet."""
-        x, y = column * CLOCK_SIZE, row * CLOCK_SIZE
-        self.tk.call(target, "copy", sheet, "-from", x, y, x + CLOCK_SIZE, y + CLOCK_SIZE)
+        x, y = column * width, row * height
+        self.tk.call(target, "copy", sheet, "-from", x, y, x + width, y + height)
 
     def update_window(self):
         """Every half second: show the clock, and changes made in another editor."""
@@ -465,8 +491,7 @@ class Window(tk.Tk):
         else:
             minutes, seconds = divmod(abs(clock), 60)
             text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
-        self.banner.itemconfigure(self.clock_text, text=text)
-        self.banner.itemconfigure(self.clock_shadow, text=text)
+        self.show_clock(text)
         self.banner.itemconfigure(self.clock_caption, text="WAITING FOR MATCH" if clock is None else "GAME TIME")
         self.banner.itemconfigure(self.hero_text, text=self.hero_box.chosen)
         self.banner.itemconfigure(self.file_text, text=f"uses {app.find_file(app.state['hero'])[0].name}")

@@ -14,7 +14,6 @@ SELECTED = "#1d5563"
 RED = "#ff7a70"
 FONT = ("Segoe UI", 10)
 TITLE_FONT = ("Palatino Linotype", 20, "bold")
-CLOCK_FONT = ("Consolas", 32)
 CAPTION_FONT = ("Segoe UI Semibold", 8)
 GLOW_STEPS = 20       # from full light to normal
 

@@ -19,7 +19,7 @@ said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
-state = {"clock": None, "hero": "default", "voice": "", "file": None, "muted": False}
+state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False}
 fired = []  # rules that just played, the window takes them out and lets them glow
 
 
@@ -218,7 +218,7 @@ def handle(data):
         "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
     ]
     if not playing:
-        state["clock"] = None
+        state["clock"] = state["day"] = None
         return
 
     clock = game.get("clock_time", 0)
@@ -235,6 +235,8 @@ def handle(data):
         if ready.endswith("ready."):
             ready = ""
     state["clock"] = clock
+    # Dota says if it is day. Do not count minutes: Night Stalker and other heroes change day and night
+    state["day"] = game["daytime"] and not game.get("nightstalker_night") if "daytime" in game else None
     text = f"{ready} {check(clock)}".strip()
     if text:
         speak(text)
