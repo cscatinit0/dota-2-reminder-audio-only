@@ -329,7 +329,8 @@ class Window(tk.Tk):
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Dota2Reminder")  # not the Python icon in the taskbar
         icon = sys.executable if getattr(sys, "frozen", False) else str(app.ROOT / "icon.ico")
         try:
-            self.iconbitmap(default=icon)
+            self.iconbitmap(default=icon)  # all windows
+            self.iconbitmap(icon)  # this window directly, for the taskbar
         except tk.TclError:  # icon file is missing
             pass
 

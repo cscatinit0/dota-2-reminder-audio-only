@@ -33,6 +33,7 @@ Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dot
 
 - The .exe uses the same `reminders` folder and settings as `start.pyw`.
 - To use it on another computer without Python, copy `Dota2Reminder.exe`, `reminders`, `heroes.txt`, `TTS_options.txt` and `gamestate_integration_runes.cfg` together. Put the .cfg by hand in `dota 2 beta\game\dota\cfg\gamestate_integration`. Voices can be different there.
+- `Dota2Reminder.exe` has the app icon. `start.pyw` always has the Python icon, as every .pyw file.
 - The .exe is not signed, so Windows or an antivirus can show a warning.
 - After changing the Python code, run `build.bat` again.
 
