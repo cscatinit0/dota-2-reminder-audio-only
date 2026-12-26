@@ -7,7 +7,8 @@ import subprocess
 import threading
 import time
 import wave
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from array import array
+from socketserver import StreamRequestHandler, TCPServer
 
 from tts_options import POWERSHELL, ROOT, read_options
 
@@ -65,8 +66,10 @@ def read_line(line):
 def find_file(hero):
     """Return (path, time of last change) of this hero's file, or of default.txt."""
     for path in [REMINDERS / f"{hero}.txt", REMINDERS / "default.txt"]:
-        if path.exists():
+        try:
             return path, path.stat().st_mtime_ns
+        except OSError:  # no such file
+            pass
     return path, 0
 
 
@@ -152,18 +155,14 @@ def run_reminders(clock):
 def make_sound(tone, seconds, count):
     """Make a small wav sound in memory: count beeps with short pauses."""
     rate = 44100
-    data = bytearray()
-    for i in range(count):
-        for n in range(int(rate * seconds)):
-            value = math.sin(2 * math.pi * tone * n / rate) * BEEP_VOLUME
-            data += int(value * 32767).to_bytes(2, "little", signed=True)
-        data += bytes(int(rate * 0.08) * 2)  # pause
+    beep = array("h", [int(math.sin(2 * math.pi * tone * n / rate) * BEEP_VOLUME * 32767) for n in range(int(rate * seconds))])
+    pause = bytes(int(rate * 0.08) * 2)
     file = io.BytesIO()
     with wave.open(file, "wb") as sound:
         sound.setnchannels(1)
         sound.setsampwidth(2)
         sound.setframerate(rate)
-        sound.writeframes(data)
+        sound.writeframes((beep.tobytes() + pause) * count)
     return file.getvalue()
 
 
@@ -253,29 +252,32 @@ def handle(data):
     run_reminders(clock)
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        size = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(size)
-        self.send_response(200)
-        self.end_headers()
-        handle(json.loads(body))
+class Handler(StreamRequestHandler):
+    """Reads one POST of Dota. Python's http.server can do it too, but it loads slowly and needs more CPU."""
+    timeout = 5  # seconds. A broken program can not block Dota
 
-    def log_message(self, *args):
-        pass
+    def handle(self):
+        size = 0
+        while line := self.rfile.readline().strip():  # the headers end with an empty line
+            name, _, value = line.partition(b":")
+            if name.lower() == b"content-length":
+                size = int(value)
+        body = self.rfile.read(size)
+        self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        if body:
+            handle(json.loads(body))
 
 
 def start_server():
     """Listen to Dota in the background. Return False if the port is used."""
     # below normal priority: Dota goes first
     ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)
-    HTTPServer.allow_reuse_address = False  # do not run twice
     try:
-        server = HTTPServer(("127.0.0.1", PORT), Handler)
-    except OSError:
+        server = TCPServer(("127.0.0.1", PORT), Handler)
+    except OSError:  # it runs already
         return False
     print("Sound test: you should hear 1 beep", flush=True)
     threading.Thread(target=play, args=(BEEP_SOUND,), daemon=True).start()
     print("Waiting for match...", flush=True)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(None,), daemon=True).start()  # None = sleep until Dota sends data
     return True
