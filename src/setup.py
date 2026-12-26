@@ -54,11 +54,14 @@ def install_config(cfg):
 
 
 def set_autostart():
-    path = os.path.join(STARTUP, "rune-reminder.bat")
+    path = os.path.join(STARTUP, "rune-reminder.pyw")  # .pyw opens without a console window
+    old = os.path.join(STARTUP, "rune-reminder.bat")
+    if os.path.exists(old):
+        os.remove(old)
     answer = input("Start with Windows? y/n: ").strip().lower()
     if answer == "y":
-        with open(path, "w", encoding="oem") as file:
-            file.write(f'@start "Rune reminder" /min cmd /c "{HERE}\\start.bat"\n')
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(f"import os\nos.startfile({os.path.join(HERE, 'start.pyw')!r})\n")
         print("OK    autostart is ON")
     else:
         if os.path.exists(path):
@@ -82,7 +85,7 @@ def main():
     else:
         print("TODO  Steam > Dota 2 > Properties > Launch Options, add:", OPTION)
     set_autostart()
-    print("Done. Restart Dota, then run start.bat")
+    print("Done. Restart Dota, then run start.pyw")
 
 
 main()

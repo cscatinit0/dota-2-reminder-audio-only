@@ -12,7 +12,8 @@ Python code is in `src`, everything the user opens or edits is in the project fo
 - `TTS_options.txt`: installed voices with ids. `tts_options.bat` runs `src/tts_options.py` to fill it, old ids stay the same.
 - `gamestate_integration_runes.cfg`: tells Dota to send data when the clock changes, at most every 500 ms. `src/setup.py` copies it to the Dota folder.
 - `setup.bat`: runs `src/setup.py` (Dota config, launch option check, autostart).
-- `start.bat`: runs `src/gui.py` with `pythonw`, so no console window. To see messages and errors: `python src\gui.py`.
+- `start.pyw`: starts `src/gui.py` without a console window. Autostart uses it too.
+- `start.bat`: does the same, but Windows shows a console for a moment, as for every .bat file. To see messages and errors: `python src\gui.py`.
 - `README.md`: how to use the app, for users.
 
 ## How it works

@@ -20,7 +20,7 @@ No other packages are needed.
 5. Run `tts_options.bat` to list the voices of your computer. The voice ids in the reminder files must exist in this list.
 
 ## Use
-1. Run `start.bat`. You hear 1 beep as a sound test.
+1. Double click `start.pyw`. You hear 1 beep as a sound test.
 2. Choose your hero. Click the hero box, type a part of the name, press Enter.
 3. Play. At match start the app says which file it uses, like "oracle reminders ready." At 0:00 it says "Clock is 0 seconds."
 
@@ -85,7 +85,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - **App does not open**: open a terminal in the app folder and run `python src\gui.py`, it shows the error.
 
 ## Files
-- `start.bat`: starts the app
+- `start.pyw`: starts the app. `start.bat` does the same, but a console flashes for a moment
 - `setup.bat`: installs the Dota config
 - `tts_options.bat`: fills `TTS_options.txt`
 - `reminders`: reminder files

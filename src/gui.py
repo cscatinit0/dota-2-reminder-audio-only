@@ -1,4 +1,4 @@
-"""Window of the app. Run start.bat. Edits the files in the reminders folder, the app reloads them itself."""
+"""Window of the app. Run start.pyw. Edits the files in the reminders folder, the app reloads them itself."""
 import os
 import re
 import sys

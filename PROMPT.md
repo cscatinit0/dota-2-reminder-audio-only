@@ -10,7 +10,7 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 Python code in `src`, all other files in the project folder.
 - `src/gui.py`: the window, it also starts the server
 - `src/rune_reminder.py`: server, timing, sound and speech
-- `start.bat`: runs `src/gui.py` with `pythonw` and closes, so no console window stays open. Start PowerShell with `CREATE_NO_WINDOW` too
+- `start.pyw`: runs `src/gui.py` without any console window. `start.bat`: the same with `pythonw`, a console flashes for a moment. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
 - `heroes.txt`: all Dota 2 hero names, one per line
 - `last_hero.txt`: hero chosen last time
@@ -134,8 +134,8 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 1. Find Steam in the registry (`HKCU\Software\Valve\Steam`, `SteamPath`). Look for `dota 2 beta` in all libraries from `steamapps\libraryfolders.vdf`.
 2. Copy the config to `dota 2 beta\game\dota\cfg\gamestate_integration`. If Dota is not found, print where to copy it by hand.
 3. Check if Steam has the Dota launch option `-gamestateintegration`. Only read Steam files, never change them. If it is missing, print how to add it.
-4. Ask "Start with Windows? y/n". y: make a .bat in the Startup folder that runs `start.bat` minimized. n: delete that .bat.
-5. Print "Restart Dota, then run start.bat".
+4. Ask "Start with Windows? y/n". y: make a .pyw in the Startup folder that opens `start.pyw`. n: delete it.
+5. Print "Restart Dota, then run start.pyw".
 
 ## First reminders
 `default.txt`:
