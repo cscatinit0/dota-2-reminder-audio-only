@@ -124,7 +124,7 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 - Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). The hands of the drawn clock show the PC time, its outer ring turns slowly.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
-- Bottom: Add, Edit, Duplicate, Delete, Enable / Disable, Undo, Redo, "Save and apply", and on the right: clock and file in use, or "Waiting for match...".
+- Bottom: Add, Edit, Duplicate, Delete, Enable / Disable, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
 - Double click = edit, Delete key = delete.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.
 - One line is called a rule. Each rule has a checkbox on the left, click or Space key: on / off, same as the Enable / Disable button.
