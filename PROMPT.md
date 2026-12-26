@@ -9,7 +9,7 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 ## Files
 Python code in `src`, all other files in the project folder.
 - `src/gui.py`: the window, it also starts the server
-- `src/theme.py`: colors and ttk style of the window. `src/banner.png`: picture on top, `src/hands.png`: 60 minute hands and 60 hour hands, turned by 6 degrees each. `src/ring.png`: 30 steps of the outer ring. Put all inside the exe too
+- `src/theme.py`: colors and ttk style of the window. `src/banner.png`: picture on top, `src/planets.png`: three planets for hour, minute and second. Put all inside the exe too
 - `src/rune_reminder.py`: server, timing, sound and speech
 - `start.pyw`: runs `src/gui.py` without any console window. `start.bat`: the same with `pythonw`, a console flashes for a moment. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
@@ -20,8 +20,8 @@ Python code in `src`, all other files in the project folder.
 - `gamestate_integration_runes.cfg`: Dota config
 - `src/setup.py`, `setup.bat`: install
 - `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`. The exe reads all other files next to it
-- `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: brass clock with rings, teal glow and two glowing white hands, like Oracle's False Promise, simpler for small sizes
-- `icon.svg`: the same icon, animated with CSS: ring turns, glow pulses, hands show the PC time when opened in a browser. Show it on top of the README
+- `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: broken orrery like the one of Oracle: gold sun, teal plate, three orbits with one planet each, outer ring with red gems that is open at the top, glowing crack. Simpler for small sizes
+- `icon.svg`: the same icon, animated with CSS: the crack pulses, the planets are the clock (inner = hour, middle = minute, outer = second) and show the PC time when opened in a browser. Show it on top of the README
 - `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
 - `AGENTS.md`: one line that points to `CLAUDE.md`
@@ -121,7 +121,7 @@ When it runs again, old voices keep their id and new voices get the next free id
 Use tkinter. The server runs in a background thread. Closing the window stops the app.
 - Top: hero combobox, "Default TTS" (the `TTS:` line of the file), and on the right a Mute / Unmute button. Mute silences all sounds and speech at once, is not saved, and missed reminders are not played later. Show "MUTED" next to the clock.
 - Hero combobox: "Default", then heroes with their own file, then all other heroes. Type a part of the name to search: show a list of matches below it. Enter, arrows and click choose. Escape goes back to the chosen hero.
-- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn clock and stars, hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). White digits with a teal glow like the clock hands, from pictures, because tkinter can not blur. Sun or moon beside it: night if `nightstalker_night` is true or `daytime` is false in Dota's `map` data, never count minutes, because some heroes change day and night. The hands of the drawn clock show the PC time, its outer ring turns slowly.
+- Look: modern dark theme like the Dota 2 hero Oracle: night blue, teal, gold, flat buttons, dark title bar. Banner on top with own drawn broken orrery and stars, hero name and file on the left, big game clock in Consolas on the right with a small caption (GAME TIME, or WAITING FOR MATCH and --:--). White digits with a teal glow, from pictures, because tkinter can not blur. Sun or moon beside it: night if `nightstalker_night` is true or `daytime` is false in Dota's `map` data, never count minutes, because some heroes change day and night. The planets of the orrery move and show hour, minute and second of the PC time.
 - All table columns can be resized freely with the mouse, also the first one. Show a horizontal scrollbar if they do not fit.
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
 - Bottom: Add, Edit, Duplicate, Delete, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.

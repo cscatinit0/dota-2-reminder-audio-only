@@ -1,5 +1,6 @@
 """Window of the app. Run start.pyw. Edits the files in the reminders folder, the app reloads them itself."""
 import ctypes
+import math
 import os
 import re
 import sys
@@ -15,8 +16,10 @@ from tts_options import read_options
 HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER = Path(__file__).parent / "banner.png"  # inside the .exe too
-HANDS = Path(__file__).parent / "hands.png"    # 60 minute hands, below them 60 hour hands
-RING = Path(__file__).parent / "ring.png"      # outer ring of the clock, 30 steps until it looks the same again
+PLANETS = Path(__file__).parent / "planets.png"  # planets of the orrery in the banner: hour, minute, second
+PLANET_SIZE = 21                               # width and height of one planet picture
+ORBITS = [13.5, 19.5, 25.3]                    # distance of the planets from the middle
+MIDDLE = 50, 44                                # middle of the orrery in the banner
 DIGITS = Path(__file__).parent / "digits.png"  # glowing Consolas digits: light on top, white digits below it
 DIGIT_WIDTH, DIGIT_HEIGHT = 48, 68             # one digit with its light
 DIGIT_STEP = 24                                # from one digit to the next, the light overlaps
@@ -29,7 +32,6 @@ MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rule
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
 GLOW_TIME = 4  # seconds that a rule glows after it played
-CLOCK_SIZE = 76                                # width and height of one hand or ring picture
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
 WIDTHS = {"reminder": 338, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 236, "reading speed": 118}
@@ -310,14 +312,11 @@ class Window(tk.Tk):
         self.banner.pack(fill="x")
         self.picture = tk.PhotoImage(file=BANNER)
         self.banner.create_image(0, 0, image=self.picture, anchor="nw")
-        self.hands = tk.PhotoImage(file=HANDS)
-        self.time_shown = None  # (hour, minute) that the hands show
-        self.ring = tk.PhotoImage(file=RING)
-        self.ring_step = 0
-        self.ring_picture = tk.PhotoImage(width=CLOCK_SIZE, height=CLOCK_SIZE)
-        self.banner.create_image(12, 6, image=self.ring_picture, anchor="nw")
-        self.time_picture = tk.PhotoImage(width=CLOCK_SIZE, height=CLOCK_SIZE)
-        self.banner.create_image(12, 6, image=self.time_picture, anchor="nw")
+        sheet = tk.PhotoImage(file=PLANETS)
+        self.planet_pictures = [tk.PhotoImage(width=PLANET_SIZE, height=PLANET_SIZE) for orbit in ORBITS]
+        for column, picture in enumerate(self.planet_pictures):
+            self.copy_picture(sheet, column, 0, PLANET_SIZE, PLANET_SIZE, picture)
+        self.planets = [self.banner.create_image(MIDDLE, image=picture) for picture in self.planet_pictures]
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
         # game clock with a sun or moon on its left. All have the tag "clock" and stay on the right
@@ -441,16 +440,16 @@ class Window(tk.Tk):
         except tk.TclError:  # icon file is missing
             pass
 
-    def show_time(self):
-        """The hands of the clock in the banner show the time of the PC."""
-        now = time.localtime()
-        if (now.tm_hour, now.tm_min) == self.time_shown:
-            return
-        self.time_shown = (now.tm_hour, now.tm_min)
-        self.time_picture.blank()
-        hour = now.tm_hour % 12 * 5 + now.tm_min // 12
-        for row, number in [(1, hour), (0, now.tm_min)]:  # minute hand on top
-            self.copy_picture(self.hands, number, row, CLOCK_SIZE, CLOCK_SIZE, self.time_picture)
+    def move_planets(self):
+        """The orrery in the banner is a clock: its planets are hour, minute and second of the PC. 12 is at the top."""
+        now = time.time()
+        clock = time.localtime(now)
+        second = clock.tm_sec + now % 1
+        minute = clock.tm_min + second / 60
+        hour = clock.tm_hour % 12 + minute / 60
+        for planet, orbit, part in zip(self.planets, ORBITS, [hour / 12, minute / 60, second / 60]):
+            angle = part * 2 * math.pi
+            self.banner.coords(planet, MIDDLE[0] + math.sin(angle) * orbit, MIDDLE[1] - math.cos(angle) * orbit)
 
     def show_clock(self, text):
         """Game clock in glowing digits, and sun or moon beside it."""
@@ -501,13 +500,11 @@ class Window(tk.Tk):
             theme.color_selected(ttk.Style(self), *look)
 
     def animate(self):
-        """Ten times per second: glow of the rules, and the outer ring of the clock.
-        Tkinter can not show icon.svg, so the ring uses pictures."""
+        """Ten times per second: glow of the rules, and planets of the orrery.
+        Tkinter can not show icon.svg, so it uses pictures."""
         self.glow()
         if self.state() != "iconic":  # no work while minimized
-            self.ring_picture.blank()
-            self.copy_picture(self.ring, self.ring_step, 0, CLOCK_SIZE, CLOCK_SIZE, self.ring_picture)
-            self.ring_step = (self.ring_step + 1) % 30
+            self.move_planets()
         self.after(100, self.animate)
 
     def copy_picture(self, sheet, column, row, width, height, target):
@@ -517,7 +514,6 @@ class Window(tk.Tk):
 
     def update_window(self):
         """Every half second: show the clock, and changes made in another editor."""
-        self.show_time()
         self.hero_box["values"] = hero_list()
         clock = app.state["clock"]
         if clock is None:
