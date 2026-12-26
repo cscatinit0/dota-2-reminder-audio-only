@@ -6,6 +6,7 @@ import re
 import sys
 import time
 import tkinter as tk
+from ctypes.wintypes import POINT
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -33,6 +34,7 @@ MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rule
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
 GLOW_TIME = 4  # seconds that a rule glows after it played
+TICK = 250     # milliseconds. How often the window looks for something new to draw
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
 WIDTHS = {"reminder": 338, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 236, "reading speed": 118}
@@ -41,6 +43,11 @@ time is mm:ss, end can be inf
 empty: start = 00:00, end = inf, interval = once,
 speed = x1, TTS = default TTS
 count = times in a row, 1 to 20"""
+
+USER32 = ctypes.WinDLL("user32")
+USER32.WindowFromPoint.argtypes = [POINT]
+USER32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+USER32.WindowFromPoint.restype = USER32.GetAncestor.restype = ctypes.c_void_p
 
 
 def hero_id(name):
@@ -147,16 +154,16 @@ class ReminderFile:
         self.lines[number] = ("//" if number in self.disabled else "") + self.make_line(cells)
         self.read_rows()
 
-    def toggle(self, number):
+    def toggle(self, *numbers):
         """Disabled row = comment, the app skips it."""
-        line = self.lines[number].strip()
-        self.lines[number] = line[2:].lstrip() if number in self.disabled else "//" + line
+        for number in numbers:
+            line = self.lines[number].strip()
+            self.lines[number] = line[2:].lstrip() if number in self.disabled else "//" + line
         self.read_rows()
 
     def toggle_all(self):
         """All rules on. If they are all on already: all off."""
-        for number in list(self.disabled or self.rows):
-            self.toggle(number)
+        self.toggle(*(self.disabled or self.rows))
 
     def duplicate(self, number):
         self.lines.insert(number + 1, self.lines[number])
@@ -230,7 +237,8 @@ class HeroBox(ttk.Combobox):
     """Hero list. Type a part of the name to search, then Enter or click."""
 
     def __init__(self, parent, on_choose):
-        super().__init__(parent, width=24)
+        super().__init__(parent, width=24, postcommand=self.fill)
+        self.fill()
         self.on_choose = on_choose
         self.chosen = "Default"
         self.found = tk.Listbox(self.winfo_toplevel(), height=8, activestyle="none", exportselection=False,
@@ -241,9 +249,13 @@ class HeroBox(ttk.Combobox):
         self.bind("<Down>", lambda event: self.move(1))
         self.bind("<Up>", lambda event: self.move(-1))
         self.bind("<Escape>", lambda event: self.close())
-        self.bind("<FocusIn>", lambda event: self.select_range(0, "end"))
+        self.bind("<FocusIn>", lambda event: self.fill() or self.select_range(0, "end"))
         self.bind("<FocusOut>", lambda event: self.close())
         self.found.bind("<Button-1>", self.click)
+
+    def fill(self):
+        """Read the names again. Only when the user opens the list or types, because it reads files."""
+        self["values"] = hero_list()
 
     def search(self, event):
         if event.keysym in ["Up", "Down", "Return", "Escape", "Tab"]:
@@ -318,7 +330,7 @@ class Window(tk.Tk):
         self.planet_pictures = [tk.PhotoImage(width=PLANET_SIZE, height=PLANET_SIZE) for orbit in ORBITS]
         for column, picture in enumerate(self.planet_pictures):
             self.copy_picture(sheet, column, 0, PLANET_SIZE, PLANET_SIZE, picture)
-        self.planets = [self.banner.create_image(MIDDLE, image=picture) for picture in self.planet_pictures]
+        self.planets = {self.banner.create_image(MIDDLE, image=picture): MIDDLE for picture in self.planet_pictures}  # with place
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
         # game clock with a sun or moon on its left. All have the tag "clock" and stay on the right
@@ -331,6 +343,7 @@ class Window(tk.Tk):
         self.sun = tk.PhotoImage(file=SUN)
         self.moon = tk.PhotoImage(file=MOON)
         self.clock_shown = ""
+        self.day_shown = None
         self.clock_caption = self.banner.create_text(0, 18, anchor="e", font=theme.CAPTION_FONT, fill=theme.GOLD, tags="clock")
         # 7 places for characters, from right to left. Light of all digits is behind the digits
         self.places = [[self.banner.create_image(-DIGIT_STEP * i - DIGIT_STEP // 2, 51, tags="clock") for i in range(7)] for row in [0, 1]]
@@ -386,13 +399,10 @@ class Window(tk.Tk):
         self.table.grid(row=0, column=0, sticky="nsew")
         bar.grid(row=0, column=1, sticky="ns")
         wide_bar.grid(row=1, column=0, sticky="ew")
-        theme.add_glow(self.table)
-        self.table.tag_configure("stripe", background=theme.STRIPE)
-        self.table.tag_configure("bad", foreground=theme.RED)
-        self.table.tag_configure("disabled", foreground=theme.FAINT)
-        self.table.tag_configure("ended", foreground=theme.FAINT)
-        self.selected_look = (0, False)  # glow and dim text of the selected row
+        theme.add_row_colors(self.table)
         self.glowing = {}  # line number -> time when the rule played
+        self.rules = {}    # line number -> rule as the app reads it, None = disabled or bad
+        self.table.bind("<<TreeviewSelect>>", lambda event: self.show_selected())
         self.table.bind("<Button-1>", self.click)
         self.table.bind("<Double-1>", lambda event: self.click(event) or self.table.identify_row(event.y) and self.edit())
         self.table.bind("<space>", lambda event: self.toggle())
@@ -400,15 +410,16 @@ class Window(tk.Tk):
         self.table.focus_set()
 
         last = LAST_HERO.read_text(encoding="utf-8").strip() if LAST_HERO.exists() else ""
-        if last in hero_list():
+        if last in self.hero_box["values"]:
             self.hero_box.chosen = last
             app.state["hero"] = hero_id(last)
         self.hero_box.set(self.hero_box.chosen)
+        self.banner.itemconfigure(self.hero_text, text=self.hero_box.chosen)
         self.protocol("WM_DELETE_WINDOW", self.close)
-        self.update_window()
-        self.animate()
+        self.draw()
         theme.dark_title(self)
         self.deiconify()
+        self.after(TICK, self.tick)
 
     def icon_button(self, parent, name, command, style="Icon.TButton"):
         """Button with an icon. The text shows only as a tip under the mouse."""
@@ -442,8 +453,36 @@ class Window(tk.Tk):
         except tk.TclError:  # icon file is missing
             pass
 
+    def tick(self):
+        """Four times per second. Draws nothing while nobody can see the window, because Dota needs the CPU."""
+        self.after(TICK, self.tick)
+        while app.fired:
+            rule = app.fired.pop(0)
+            self.glowing.update({number: time.monotonic() for number in self.rules if self.rules[number] == rule})
+        if not self.is_covered():
+            self.draw()
+
+    def is_covered(self):
+        """True if the window is minimized, or one other window, like Dota, is on all 4 corners."""
+        if self.state() == "iconic":
+            return True
+        left, top = self.winfo_rootx(), self.winfo_rooty()
+        right, bottom = left + self.winfo_width() - 1, top + self.winfo_height() - 1
+        windows = {USER32.GetAncestor(USER32.WindowFromPoint(POINT(x, y)), 2) for x in [left, right] for y in [top, bottom]}
+        return len(windows) == 1 and windows.isdisjoint([None, int(self.wm_frame(), 16)])  # None = outside of the screen
+
+    def draw(self):
+        """Draw only what changed since last time."""
+        self.move_planets()
+        self.update_idletasks()  # draw the planets now, or Tk draws everything between them and the clock too
+        self.show_clock()
+        self.glow()
+        if not self.changed and not (self.edit_window and self.edit_window.winfo_exists()):  # never throw away unsaved work
+            self.load_file()
+
     def move_planets(self):
-        """The orrery in the banner is a clock: its planets are hour, minute and second of the PC. 12 is at the top."""
+        """The orrery in the banner is a clock: its planets are hour, minute and second of the PC. 12 is at the top.
+        Tkinter can not show icon.svg, so it uses pictures."""
         now = time.time()
         clock = time.localtime(now)
         second = clock.tm_sec + now % 1
@@ -451,23 +490,36 @@ class Window(tk.Tk):
         hour = clock.tm_hour % 12 + minute / 60
         for planet, orbit, part in zip(self.planets, ORBITS, [hour / 12, minute / 60, second / 60]):
             angle = part * 2 * math.pi
-            self.banner.coords(planet, MIDDLE[0] + math.sin(angle) * orbit, MIDDLE[1] - math.cos(angle) * orbit)
+            place = round(MIDDLE[0] + math.sin(angle) * orbit), round(MIDDLE[1] - math.cos(angle) * orbit)
+            if place != self.planets[planet]:
+                self.planets[planet] = place
+                self.banner.coords(planet, place)
 
-    def show_clock(self, text):
+    def show_clock(self):
         """Game clock in glowing digits, sun or moon beside it, and the banner of day or night. No match = night."""
-        if text != self.clock_shown:
+        clock, day, old = app.state["clock"], app.state["day"], self.clock_shown
+        text = "--:--"
+        if clock is not None:
+            minutes, seconds = divmod(abs(clock), 60)
+            text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
+        if text != old:
             self.clock_shown = text
-            for row in [0, 1]:
-                for place, char in zip(self.places[row], text[::-1].ljust(7)):
-                    self.banner.itemconfigure(place, image=self.digits.get((row, char), ""))
-        day = app.state["day"]
-        self.banner.itemconfigure(self.sky, image=self.day_picture if day else self.night_picture)
-        self.banner.itemconfigure(self.hero_text, fill=theme.DAY_TITLE if day else theme.GOLD)
-        self.banner.itemconfigure(self.clock_caption, fill=theme.DAY_TITLE if day else theme.GOLD)
-        self.banner.itemconfigure(self.file_text, fill=theme.TEXT if day else theme.DIM)
-        icon = {True: self.sun, False: self.moon, None: ""}[day]
-        self.banner.itemconfigure(self.day_icon, image=icon)
-        self.banner.coords(self.day_icon, self.banner.coords(self.clock_caption)[0] - len(text) * DIGIT_STEP - 30, 51)
+            for i, (char, old_char) in enumerate(zip(text[::-1].ljust(7), old[::-1].ljust(7))):
+                if char != old_char:
+                    for row in [0, 1]:
+                        self.banner.itemconfigure(self.places[row][i], image=self.digits.get((row, char), ""))
+            if len(text) != len(old):
+                self.banner.coords(self.day_icon, self.banner.coords(self.clock_caption)[0] - len(text) * DIGIT_STEP - 30, 51)
+            if clock is None or old in ["", "--:--"]:
+                self.banner.itemconfigure(self.clock_caption, text="WAITING FOR MATCH" if clock is None else "GAME TIME")
+            self.show_ended()
+        if day != self.day_shown:
+            self.day_shown = day
+            self.banner.itemconfigure(self.sky, image=self.day_picture if day else self.night_picture)
+            self.banner.itemconfigure(self.hero_text, fill=theme.DAY_TITLE if day else theme.GOLD)
+            self.banner.itemconfigure(self.clock_caption, fill=theme.DAY_TITLE if day else theme.GOLD)
+            self.banner.itemconfigure(self.file_text, fill=theme.TEXT if day else theme.DIM)
+            self.banner.itemconfigure(self.day_icon, image={True: self.sun, False: self.moon, None: ""}[day])
 
     def click(self, event):
         """Click on a checkbox: rule on or off."""
@@ -481,63 +533,25 @@ class Window(tk.Tk):
 
     def glow(self):
         """Rules that just played shine gold and fade out."""
-        while app.fired:
-            rule = app.fired.pop(0)
-            for number in self.file.rows if self.file else []:
-                if number not in self.file.disabled and self.read_rule(self.file.lines[number]) == rule:
-                    self.glowing[number] = time.monotonic()
-        selected_light = 0
         for number, start in list(self.glowing.items()):
-            if not self.table.exists(str(number)):
-                del self.glowing[number]
-                continue
-            light = 1 - (time.monotonic() - start) / GLOW_TIME
-            tags = [tag for tag in self.table.item(str(number), "tags") if not tag.startswith("glow")]
-            if light > 0:
-                tags.append(f"glow{round(light * theme.GLOW_STEPS)}")
-                if number == self.selected():
-                    selected_light = light
+            step = round((1 - (time.monotonic() - start) / GLOW_TIME) * theme.GLOW_STEPS)
+            if step > 0:
+                self.set_tag(number, "glow", f"glow{'_selected' if number == self.selected() else ''}{step}")
             else:
+                self.set_tag(number, "glow", "")
                 del self.glowing[number]
-            self.table.item(str(number), tags=tags)
-        tags = self.table.item(self.table.selection()[0], "tags") if self.table.selection() else []
-        look = (selected_light, "disabled" in tags or "ended" in tags)
-        if look != self.selected_look:
-            self.selected_look = look
-            theme.color_selected(ttk.Style(self), *look)
 
-    def animate(self):
-        """Ten times per second: glow of the rules, and planets of the orrery.
-        Tkinter can not show icon.svg, so it uses pictures."""
-        self.glow()
-        if self.state() != "iconic":  # no work while minimized
-            self.move_planets()
-        self.after(100, self.animate)
+    def set_tag(self, number, kind, tag):
+        """Give a row this tag instead of its old tag of the same kind. Only if it is new: every change draws the whole table."""
+        old = list(self.table.item(number, "tags"))
+        new = [item for item in old if not item.startswith(kind)] + ([tag] if tag else [])
+        if new != old:
+            self.table.item(number, tags=new)
 
     def copy_picture(self, sheet, column, row, width, height, target):
         """Copy one small picture out of a sheet."""
         x, y = column * width, row * height
         self.tk.call(target, "copy", sheet, "-from", x, y, x + width, y + height)
-
-    def update_window(self):
-        """Every half second: show the clock, and changes made in another editor."""
-        self.hero_box["values"] = hero_list()
-        clock = app.state["clock"]
-        if clock is None:
-            text = "--:--"
-        else:
-            minutes, seconds = divmod(abs(clock), 60)
-            text = f"{'-' if clock < 0 else ''}{minutes:02}:{seconds:02}"
-        self.show_clock(text)
-        self.banner.itemconfigure(self.clock_caption, text="WAITING FOR MATCH" if clock is None else "GAME TIME")
-        self.banner.itemconfigure(self.hero_text, text=self.hero_box.chosen)
-        self.banner.itemconfigure(self.file_text, text=f"uses {app.find_file(app.state['hero'])[0].name}")
-        self.status["text"] = "MUTED" if app.state["muted"] else ""
-        editing = self.edit_window and self.edit_window.winfo_exists()
-        if not self.changed and not editing:  # never throw away unsaved work
-            self.load_file()
-        self.show_ended()
-        self.after(500, self.update_window)
 
     def choose_hero(self, name):
         """The app uses this hero at once. Return False if the user stays on the old one."""
@@ -546,6 +560,7 @@ class Window(tk.Tk):
         app.state["hero"] = hero_id(name)
         LAST_HERO.write_text(name, encoding="utf-8")
         self.changed = False
+        self.banner.itemconfigure(self.hero_text, text=name)
         self.load_file()
         self.table.focus_set()
         return True
@@ -559,9 +574,10 @@ class Window(tk.Tk):
         try:
             self.file = ReminderFile(path, file_time[1][0])
             self.file_time = file_time
+            self.show_status()
         except (OSError, UnicodeDecodeError) as error:
             self.file = self.file_time = None
-            self.status["text"] = f"Can not read {file_time[1][0].name}: {type(error).__name__}"
+            self.show_status(f"Can not read {file_time[1][0].name}: {type(error).__name__}")
         self.saved = list(self.file.lines) if self.file else []
         self.undo_list.clear()
         self.redo_list.clear()
@@ -575,20 +591,24 @@ class Window(tk.Tk):
         self.redo_button["state"] = "normal" if self.redo_list else "disabled"
         self.save_button["state"] = "normal" if self.changed else "disabled"
         self.title("Dota 2 reminders" + (" - not saved" if self.changed else ""))
+        self.banner.itemconfigure(self.file_text, text=f"uses {app.find_file(app.state['hero'])[0].name}")
         selected = self.table.selection()
         self.table.delete(*self.table.get_children())
+        self.rules = {}
         if not self.file:
             return
         for i, (number, cells) in enumerate(self.file.rows.items()):
+            self.rules[number] = None if number in self.file.disabled else self.read_rule(self.file.lines[number])
             if number in self.file.disabled:
                 tags = ["disabled"]
             else:
-                tags = [] if self.read_rule(self.file.lines[number]) else ["bad"]
+                tags = [] if self.rules[number] else ["bad"]
             if i % 2:
                 tags.append("stripe")
             cells = cells[:6] + [voice_name(cells[6])]
             box = self.unchecked if number in self.file.disabled else self.checked
             self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
+        self.glowing = {number: start for number, start in self.glowing.items() if number in self.rules}
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
         off = len(self.file.disabled)
@@ -643,12 +663,17 @@ class Window(tk.Tk):
 
     def show_ended(self):
         """Dim the rules that will not play again in this match."""
-        for row in self.table.get_children():
-            rule = self.read_rule(self.file.lines[int(row)]) if self.file else None
-            tags = list(self.table.item(row, "tags"))
-            ended = bool(rule) and app.is_ended(rule, app.state["clock"])
-            if ended != ("ended" in tags):
-                self.table.item(row, tags=tags + ["ended"] if ended else [tag for tag in tags if tag != "ended"])
+        for number, rule in self.rules.items():
+            self.set_tag(number, "ended", "ended" if rule and app.is_ended(rule, app.state["clock"]) else "")
+        self.show_selected()
+
+    def show_selected(self):
+        """Color of the selected row. A tag, because a new style draws the whole window."""
+        selected = self.selected()
+        for number in self.rules:
+            tags = self.table.item(number, "tags")
+            color = "selected_dim" if "disabled" in tags or "ended" in tags else "selected"
+            self.set_tag(number, "selected", color if number == selected else "")
 
     def toggle_all(self):
         if self.file and self.file.rows:
@@ -665,6 +690,10 @@ class Window(tk.Tk):
         self.mute_button["text"] = "Unmute" if app.state["muted"] else "Mute"
         self.mute_button["image"] = self.icons[self.mute_button["text"]]
         self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "Icon.TButton"
+        self.show_status()
+
+    def show_status(self, problem=""):
+        self.status["text"] = problem or ("MUTED" if app.state["muted"] else "")
 
     def duplicate(self):
         number = self.selected()

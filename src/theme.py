@@ -18,7 +18,7 @@ RED = "#ff7a70"
 FONT = ("Segoe UI", 10)
 TITLE_FONT = ("Palatino Linotype", 20, "bold")
 CAPTION_FONT = ("Segoe UI Semibold", 8)
-GLOW_STEPS = 20       # from full light to normal
+GLOW_STEPS = 16       # from full light to normal, one step per tick of the window
 
 
 def use(window):
@@ -50,7 +50,7 @@ def use(window):
 
     style.configure("Treeview", background=PANEL, rowheight=28, borderwidth=0)
     style.layout("Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"sticky": ""})]})])
-    color_selected(style, 0)
+    style.map("Treeview", background=[], foreground=[])  # the tags of add_row_colors do it
     style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Segoe UI Semibold", 10), padding=(6, 6),
                     bordercolor=LINE, lightcolor=BACK, darkcolor=BACK)
     style.map("Treeview.Heading", background=[("active", STRIPE)])
@@ -76,18 +76,18 @@ def mix(color, other, part):
     return "#" + "".join(f"{round(a + (b - a) * part):02x}" for a, b in pairs)
 
 
-def color_selected(style, light, dim=False):
-    """The selected row has its own colors, so it needs its own glow and dim text. light: 0 = normal, 1 = full."""
-    style.map("Treeview", background=[("selected", mix(SELECTED, GOLD, light))],
-              foreground=[("selected", mix("#8fa9b3" if dim else "#ffffff", BACK, min(1, light * 1.6)))])
-
-
-def add_glow(table):
-    """Tags glow0 (normal) to glow20 (full gold light) for the rows of a table.
-    Call it before making other tags, the first tag wins."""
-    for step in range(GLOW_STEPS + 1):
+def add_row_colors(table):
+    """Tags for the rows of a table. If a row has more tags, the first one here wins."""
+    for step in range(1, GLOW_STEPS + 1):  # glow16 = full gold light
         part = step / GLOW_STEPS
-        table.tag_configure(f"glow{step}", background=mix(PANEL, GOLD, part), foreground=mix(TEXT, BACK, min(1, part * 1.6)))
+        for name, back, text in [("glow", PANEL, TEXT), ("glow_selected", SELECTED, "#ffffff")]:
+            table.tag_configure(f"{name}{step}", background=mix(back, GOLD, part), foreground=mix(text, BACK, min(1, part * 1.6)))
+    table.tag_configure("selected", background=SELECTED, foreground="#ffffff")
+    table.tag_configure("selected_dim", background=SELECTED, foreground="#8fa9b3")
+    table.tag_configure("stripe", background=STRIPE)
+    table.tag_configure("bad", foreground=RED)
+    table.tag_configure("disabled", foreground=FAINT)
+    table.tag_configure("ended", foreground=FAINT)
 
 
 class Tip:
