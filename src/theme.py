@@ -15,9 +15,10 @@ GOLD = "#dcb765"
 TEAL = "#63dfe4"
 SELECTED = "#1d5563"
 RED = "#ff7a70"
-FONT = ("Segoe UI", 10)
-TITLE_FONT = ("Palatino Linotype", 20, "bold")
-CAPTION_FONT = ("Segoe UI Semibold", 8)
+# Consolas is part of Windows. Its license does not allow to put the font file in the project or the .exe
+FONT = ("Consolas", 10)
+TITLE_FONT = ("Consolas", 20, "bold")
+CAPTION_FONT = ("Consolas", 8, "bold")
 GLOW_STEPS = 16       # from full light to normal, one step per tick of the window
 
 
@@ -26,6 +27,7 @@ def use(window):
     window.configure(background=BACK)
     style = ttk.Style(window)
     style.theme_use("clam")  # the Windows theme can not change its colors
+    window.tk.call("font", "configure", "TkTextFont", "-family", FONT[0], "-size", FONT[1])  # fields and their lists
     style.configure(".", background=BACK, foreground=TEXT, font=FONT, bordercolor=LINE, lightcolor=PANEL, darkcolor=PANEL,
                     troughcolor=BACK, fieldbackground=PANEL, insertcolor=TEXT, arrowcolor=GOLD,
                     selectbackground=SELECTED, selectforeground=TEXT, focuscolor=LINE)
@@ -52,7 +54,7 @@ def use(window):
     style.layout("Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"sticky": ""})]})])
     style.configure("Treeview.Item", padding=(8, 0, 0, 0))  # checkboxes exactly below the one in the header
     style.map("Treeview", background=[], foreground=[])  # the tags of add_row_colors do it
-    style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Segoe UI Semibold", 10), padding=(6, 6),
+    style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Consolas", 10, "bold"), padding=(6, 6),
                     bordercolor=LINE, lightcolor=BACK, darkcolor=BACK)
     style.map("Treeview.Heading", background=[("active", STRIPE)])
 
@@ -109,7 +111,7 @@ class Tip:
     def show(self):
         self.window = tk.Toplevel(self.button, background=GOLD)
         self.window.overrideredirect(True)
-        tk.Label(self.window, text=self.text or self.button["text"], background=PANEL, foreground=TEXT, font=("Segoe UI", 9), padx=7, pady=3).pack(padx=1, pady=1)
+        tk.Label(self.window, text=self.text or self.button["text"], background=PANEL, foreground=TEXT, font=("Consolas", 9), padx=7, pady=3).pack(padx=1, pady=1)
         self.window.update_idletasks()
         x = min(self.button.winfo_rootx(), self.button.winfo_toplevel().winfo_rootx() + self.button.winfo_toplevel().winfo_width() - self.window.winfo_reqwidth())
         self.window.geometry(f"+{x}+{self.button.winfo_rooty() + self.button.winfo_height() + 4}")
