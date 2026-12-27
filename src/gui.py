@@ -35,13 +35,14 @@ ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
+HEADER = 36  # height of the table header
 VOLUME_WIDTH = 140
 GLOW_TIME = 4  # seconds that a rule glows after it played
 TICK = 250     # milliseconds. How often the window looks for something new to draw
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
 ROW_ICONS = {"Duplicate": 20, "Delete": 54}  # icons at the end of each row, and their x
-WIDTHS = {"reminder": 290, "start": 72, "interval": 82, "end": 72, "count": 68, "TTS": 214, "reading speed": 118}
+WIDTHS = {"reminder": 330, "start": 76, "interval": 92, "end": 76, "count": 72, "TTS": 250, "reading speed": 140}
 HINTS = {  # shown while a cell is open
     "reminder": "text to speak, or [beep] or [ping] for a sound",
     "start": "first time, mm:ss, empty = 00:00",
@@ -198,7 +199,7 @@ class HeroBox(ttk.Combobox):
     """Hero list. Type a part of the name to search, then Enter or click."""
 
     def __init__(self, parent, on_choose):
-        super().__init__(parent, width=24, postcommand=self.fill)
+        super().__init__(parent, width=20, postcommand=self.fill)
         self.fill()
         self.on_choose = on_choose
         self.chosen = "Default"
@@ -271,8 +272,8 @@ class Window(tk.Tk):
         self.set_icon()
         self.withdraw()  # show it when it is ready
         theme.use(self)
-        self.geometry("1060x580")
-        self.minsize(900, 360)
+        self.geometry("1180x640")
+        self.minsize(980, 380)
         self.file = None
         self.file_time = None  # (file on disk, its last change) that the table shows
         self.changed = False   # True = not saved yet
@@ -321,7 +322,7 @@ class Window(tk.Tk):
         self.hero_box = HeroBox(top, self.choose_hero)
         self.hero_box.pack(side="left", padx=6)
         ttk.Label(top, text="Default TTS").pack(side="left", padx=(12, 0))
-        self.voice_box = ttk.Combobox(top, state="readonly", width=32)
+        self.voice_box = ttk.Combobox(top, state="readonly", width=28)
         self.voice_box.pack(side="left", padx=6)
         self.voice_box.bind("<<ComboboxSelected>>", lambda event: self.change_voice())
         self.reload_button = self.icon_button(top, "Reload voices", self.reload_voices)
@@ -530,8 +531,8 @@ class Window(tk.Tk):
                     picture = self.red_icons[name] if self.pointed == (row, name) and name == "Delete" else self.icons[name][0]
                     self.row_icons.create_image(x, box[1] + box[3] // 2, image=picture)
                 self.color_icons(row)
-        self.row_icons.create_rectangle(0, 0, width, 34, width=0, fill=theme.BACK)  # beside the header
-        self.row_icons.create_line(0, 34, width, 34, fill=theme.LINE)
+        self.row_icons.create_rectangle(0, 0, width, HEADER, width=0, fill=theme.BACK)  # beside the header
+        self.row_icons.create_line(0, HEADER, width, HEADER, fill=theme.LINE)
 
     def color_icons(self, row):
         tags = self.table.item(row, "tags")
@@ -540,7 +541,7 @@ class Window(tk.Tk):
 
     def point_icon(self, event):
         """Mouse over an icon: show its name, and the bin in red."""
-        row = self.table.identify_row(event.y) if event.y > 34 else ""
+        row = self.table.identify_row(event.y) if event.y > HEADER else ""
         name = next((name for name, x in ROW_ICONS.items() if abs(event.x - x) < 16), "")
         pointed = (row, name) if row and name and str(event.type) != "Leave" else ("", "")
         if pointed != self.pointed:
