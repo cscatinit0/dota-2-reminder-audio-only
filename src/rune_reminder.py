@@ -257,6 +257,16 @@ def speak(text, speed=1, voice_name=""):
             print(answer.strip(), flush=True)
 
 
+def reload_voices():
+    """After TTS_options.txt changed: a new PowerShell finds new voices, and the reminder file is read again."""
+    global voice
+    with voice_lock:  # not while it speaks
+        if voice:
+            voice.stdin.close()  # PowerShell stops
+        voice = None
+    state["file"] = None
+
+
 def exact_clock():
     """Game clock right now, with parts of a second."""
     return sync["clock"] + (time.monotonic() - sync["time"] if sync["runs"] else 0)

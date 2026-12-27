@@ -13,13 +13,14 @@ from tkinter import messagebox, ttk
 
 import rune_reminder as app
 import theme
-from tts_options import read_options
+import tts_options
 
 HEROES = app.ROOT / "heroes.txt"        # names for the hero list
 LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER_DAY = Path(__file__).parent / "banner_day.png"  # inside the .exe too
 BANNER_NIGHT = Path(__file__).parent / "banner_night.png"
 PLANETS = Path(__file__).parent / "planets.png"  # planets of the orrery in the banner: hour, minute, second
+PLANET_STEPS = 4                               # rows of planets.png: moved by 1/4 pixel right (4 times) and down
 PLANET_SIZE = 21                               # width and height of one planet picture
 ORBITS = [13.5, 17.6, 21.5]                    # distance of the planets from the middle
 MIDDLE = 50, 44                                # middle of the orrery in the banner
@@ -29,7 +30,7 @@ DIGIT_STEP = 24                                # from one digit to the next, the
 SUN = Path(__file__).parent / "sun.png"
 MOON = Path(__file__).parent / "moon.png"
 ICONS = Path(__file__).parent / "icons.png"    # icons of the buttons: normal, dim, dark for gold buttons, red
-ICON_NAMES = ["Add", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute"]
+ICON_NAMES = ["Add", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute", "Reload voices"]
 ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
@@ -82,7 +83,7 @@ def voice_id(text):
 
 
 def voice_list():
-    return [""] + [f"{number} {name}" for number, name in read_options().items()]
+    return [""] + [f"{number} {name}" for number, name in tts_options.read_options().items()]
 
 
 def voice_name(text):
@@ -289,10 +290,11 @@ class Window(tk.Tk):
         self.night_picture = tk.PhotoImage(file=BANNER_NIGHT)
         self.sky = self.banner.create_image(0, 0, image=self.night_picture, anchor="nw")
         sheet = tk.PhotoImage(file=PLANETS)
-        self.planet_pictures = [tk.PhotoImage(width=PLANET_SIZE, height=PLANET_SIZE) for orbit in ORBITS]
-        for column, picture in enumerate(self.planet_pictures):
-            self.copy_picture(sheet, column, 0, PLANET_SIZE, PLANET_SIZE, picture)
-        self.planets = {self.banner.create_image(MIDDLE, image=picture): MIDDLE for picture in self.planet_pictures}  # with place
+        self.planet_pictures = [[tk.PhotoImage(width=PLANET_SIZE, height=PLANET_SIZE) for row in range(PLANET_STEPS ** 2)] for orbit in ORBITS]
+        for column, pictures in enumerate(self.planet_pictures):
+            for row, picture in enumerate(pictures):
+                self.copy_picture(sheet, column, row, PLANET_SIZE, PLANET_SIZE, picture)
+        self.planets = {self.banner.create_image(MIDDLE): None for orbit in ORBITS}  # with place
         self.hero_text = self.banner.create_text(104, 34, anchor="w", font=theme.TITLE_FONT, fill=theme.GOLD)
         self.file_text = self.banner.create_text(105, 63, anchor="w", font=theme.FONT, fill=theme.DIM)
         # game clock with a sun or moon on its left. All have the tag "clock" and stay on the right
@@ -322,6 +324,9 @@ class Window(tk.Tk):
         self.voice_box = ttk.Combobox(top, state="readonly", width=32)
         self.voice_box.pack(side="left", padx=6)
         self.voice_box.bind("<<ComboboxSelected>>", lambda event: self.change_voice())
+        self.reload_button = self.icon_button(top, "Reload voices", self.reload_voices)
+        self.reload_button.pack(side="left")
+        self.voices_found = None  # True or False when the search is ready
 
         self.mute_button = self.icon_button(top, "Mute", self.mute)
         self.mute_button.pack(side="right")
@@ -446,6 +451,8 @@ class Window(tk.Tk):
         while app.fired:
             rule = app.fired.pop(0)
             self.glowing.update({number: time.monotonic() for number in self.rules if self.rules[number] == rule})
+        if self.voices_found is not None:
+            self.show_voices()
         if not self.is_covered():
             self.draw()
 
@@ -469,18 +476,21 @@ class Window(tk.Tk):
 
     def move_planets(self):
         """The orrery in the banner is a clock: its planets are hour, minute and second of the PC. 12 is at the top.
-        Tkinter can not show icon.svg, so it uses pictures."""
+        Tkinter can not show icon.svg, so it uses pictures. It draws them only on whole pixels, and then the planet of the
+        seconds wiggles. So there are pictures for the places between the pixels."""
         now = time.time()
         clock = time.localtime(now)
         second = clock.tm_sec + now % 1
         minute = clock.tm_min + second / 60
         hour = clock.tm_hour % 12 + minute / 60
-        for planet, orbit, part in zip(self.planets, ORBITS, [hour / 12, minute / 60, second / 60]):
+        for planet, pictures, orbit, part in zip(self.planets, self.planet_pictures, ORBITS, [hour / 12, minute / 60, second / 60]):
             angle = part * 2 * math.pi
-            place = round(MIDDLE[0] + math.sin(angle) * orbit), round(MIDDLE[1] - math.cos(angle) * orbit)
+            place = [round((MIDDLE[0] + math.sin(angle) * orbit) * PLANET_STEPS), round((MIDDLE[1] - math.cos(angle) * orbit) * PLANET_STEPS)]
             if place != self.planets[planet]:
                 self.planets[planet] = place
-                self.banner.coords(planet, place)
+                (x, right), (y, down) = [divmod(steps, PLANET_STEPS) for steps in place]
+                self.banner.coords(planet, x, y)
+                self.banner.itemconfigure(planet, image=pictures[right * PLANET_STEPS + down])
 
     def show_clock(self):
         """Game clock in glowing digits, sun or moon beside it, and the banner of day or night. No match = night."""
@@ -890,6 +900,37 @@ class Window(tk.Tk):
     def change_voice(self):
         if self.file:
             self.change(self.file.set_voice, voice_id(self.voice_box.get()))
+
+    def reload_voices(self):
+        """Look for the voices of Windows again. It takes some seconds, so the window does not wait for it."""
+        self.reload_button["state"] = "disabled"
+        self.show_status(hint="Looking for voices...")
+        threading.Thread(target=self.find_voices, daemon=True).start()
+
+    def find_voices(self):
+        try:
+            found = tts_options.main()
+            if found:
+                app.reload_voices()
+        except OSError as error:
+            print("Voices ERROR:", error, flush=True)
+            found = False
+        self.voices_found = found  # tick() shows it
+
+    def show_voices(self):
+        """Put the new voices in all lists and in the table. A cell that the user edits stays open."""
+        found, self.voices_found = self.voices_found, None
+        self.reload_button["state"] = "normal"
+        cell, text = (self.editor.cell, self.editor.get()) if self.editor else (None, "")
+        self.show_file()
+        if cell:
+            self.edit(cell[1])
+            self.editor.delete(0, "end")
+            self.editor.insert(0, text)
+        if found:
+            self.show_status(hint=f"{len(voice_list()) - 1} voices found")
+        else:
+            self.show_status("Can not load the voices")
 
     def save(self):
         """Write the file. The app loads it with the next Dota data. Return True if saved."""

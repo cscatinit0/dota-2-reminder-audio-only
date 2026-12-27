@@ -42,11 +42,13 @@ def read_file(changed):
 
 
 def main():
-    result = subprocess.run([POWERSHELL, "-NoProfile", "-Command", COMMAND], capture_output=True, encoding="utf-8")
+    """Fill the file. Return False if it did not work."""
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-Command", COMMAND], capture_output=True, encoding="utf-8",
+                            creationflags=subprocess.CREATE_NO_WINDOW)
     voices = [line.split("|") for line in result.stdout.splitlines() if "|" in line]
     if not voices:
         print("ERROR no voices found.", result.stderr)
-        return
+        return False
     ids = {name: int(number) for number, name in read_options().items()}
     last = max(ids.values(), default=0)
     rows = []
@@ -61,6 +63,7 @@ def main():
         lines.append(f"{number:<3}| {name:<30}| {language:<9}| {gender}")
     FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
+    return True
 
 
 if __name__ == "__main__":

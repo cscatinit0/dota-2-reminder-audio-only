@@ -58,7 +58,7 @@ The buttons show only icons. Keep the mouse on a button to see its name.
 - **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key does the same for the selected rule. The checkbox at the top turns all rules on or off.
 - Rules that are off, and rules that will not play again in this match, are dim.
 - **Undo**, **Redo**: also Ctrl+Z and Ctrl+Y.
-- **Default TTS**: voice for all rows without their own TTS.
+- **Default TTS**: voice for all rows without their own TTS. The button beside it loads the voices of Windows again.
 - **Save and apply**: saves the file. The app uses it at once, no restart.
 
 A hero without its own file uses `default.txt`. The first "Save and apply" makes a file for this hero.
@@ -102,7 +102,7 @@ ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 - `TTS:` is the default TTS of the file, an id from `TTS_options.txt`.
 
 ## Voices
-Add voices in Windows Settings > Time & Language > Speech, then run `tts_options.bat` again. Old ids stay the same.
+Add voices in Windows Settings > Time & Language > Speech, then click the reload button beside **Default TTS**. It updates all voice lists. `tts_options.bat` does the same. Old ids stay the same.
 Not every Windows voice works in the app. `TTS_options.txt` shows the ones that do.
 
 ## Problems
