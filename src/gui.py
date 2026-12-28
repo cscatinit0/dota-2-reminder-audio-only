@@ -18,6 +18,8 @@ import tts_options
 
 HEROES = files.SRC / "heroes.txt"         # names for the hero list, inside the .exe too
 LAST_HERO = files.ROOT / "last_hero.txt"  # chosen again at next start
+LAST_TEAM = files.ROOT / "last_team.txt"  # radiant or dire
+LAST_ROLE = files.ROOT / "last_role.txt"  # one of app.ROLES
 BANNER_DAY = Path(__file__).parent / "banner_day.png"  # inside the .exe too
 BANNER_NIGHT = Path(__file__).parent / "banner_night.png"
 PLANETS = Path(__file__).parent / "planets.png"  # planets of the orrery in the banner: hour, minute, second
@@ -36,17 +38,24 @@ ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
 UNCHECKED = Path(__file__).parent / "unchecked.png"
+FADED = f"png -alpha {1 - theme.OTHERS:.1f}"  # pictures that let the color of the row through
 HEADER = 36  # height of the table header
 VOLUME_WIDTH = 140
 GLOW_TIME = 4  # seconds that a rule glows after it played
 TICK = 250     # milliseconds. How often the window looks for something new to draw
-COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
-SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
+COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS", "side", "volume", "role"]  # order in the file
+SHOWN = ["reminder", "volume", "side", "role", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
+USUAL = {"side": "common", "volume": "100%", "role": "common"}  # shown in the table for empty cells
+HEADER_LINE = "reminder | start | end | interval | reading speed | count | TTS |"  # for files without a header line
 ROW_ICONS = {"Duplicate": 20, "Delete": 54}  # icons at the end of each row, and their x
 PLAY_WIDTH = 34  # column of the Play icons, after the reminder
-WIDTHS = {"reminder": 280, "start": 76, "interval": 92, "end": 76, "count": 72, "TTS": 250, "reading speed": 140}
+WIDTHS = {"reminder": 232, "volume": 70, "side": 92, "role": 132, "start": 68, "interval": 84, "end": 74, "count": 72, "TTS": 236,
+          "reading speed": 128}
 HINTS = {  # shown while a cell is open
     "reminder": "text to speak, or [beep] or [ping] for a sound",
+    "volume": "percent of the volume at the top, 0 to 100%",
+    "side": "common, radiant or dire. Empty = common",
+    "role": "common, or one of the roles in the list. Empty = common",
     "start": "first time, mm:ss, empty = 00:00",
     "interval": "play again after mm:ss, empty = once",
     "end": "last time, mm:ss or inf",
@@ -75,8 +84,15 @@ def hero_list():
 
 
 def split_row(line):
-    cells = [cell.strip() for cell in line.split("|")] + [""] * 7
-    return [cells[0].strip('"\u201c\u201d')] + cells[1:7]  # old files have quotes
+    """The 10 cells of a table line. Missing cells are empty, and so are side and role "common" and the volume "100%"."""
+    cells = [cell.strip() for cell in line.split("|")] + [""] * 10
+    side, role = ["" if cell.lower() == "common" else cell for cell in [cells[7], cells[9]]]
+    return [cells[0].strip('"\u201c\u201d')] + cells[1:7] + [side, app.clean_percent(cells[8]), role]  # old files have quotes
+
+
+def used_cells(cells):
+    """The first 7 cells are always there, side, volume and role only if they or a later one are not empty."""
+    return next((count for count in [10, 9, 8] if cells[count - 1]), 7)
 
 
 def voice_id(text):
@@ -139,11 +155,20 @@ class ReminderFile:
             self.read_rows()
 
     def make_line(self, cells):
-        """Text of one row. Same column widths as the header line."""
-        header = self.lines[self.header] if self.header is not None else " | ".join(COLUMNS) + " |"
-        widths = [len(cell) for cell in header.split("|")] + [0] * 7
-        parts = [(" " + cell if i else cell).ljust(widths[i] - 1) + " " for i, cell in enumerate(cells)]
+        """Text of one row. Same column widths as the header line. Side, volume and role are only there if the row or the
+        header line has them, so older files stay as they are."""
+        header = self.lines[self.header] if self.header is not None else HEADER_LINE
+        widths = [len(cell) for cell in header.split("|")] + [0] * 10
+        count = max(header.count("|"), used_cells(cells))
+        parts = [(" " + cell if i else cell).ljust(widths[i] - 1) + " " for i, cell in enumerate(cells[:count])]
         return "|".join(parts) + "|"
+
+    def name_columns(self, wanted):
+        """Older files have no side, volume and role: write the names of these columns in the header line."""
+        line = self.lines[self.header].rstrip() if self.header is not None else ""
+        count = line.count("|")
+        if line.endswith("|") and 7 <= count < wanted:
+            self.lines[self.header] = line + "".join([" side    |", " volume |", " role         |"][count - 7:wanted - 7])
 
     def end(self):
         """Line number below the last row."""
@@ -152,11 +177,12 @@ class ReminderFile:
 
     def add(self, number):
         """New row without text at this line. It is disabled, the app can not play it."""
-        self.lines.insert(number, "//" + self.make_line(["", "00:00", "inf", "", "", "", ""]))
+        self.lines.insert(number, "//" + self.make_line(["", "00:00", "inf", "", "", "", "", "", "", ""]))
         self.read_rows()
 
     def edit(self, number, cells):
         """A row without text is always disabled. It turns on when it gets its text."""
+        self.name_columns(used_cells(cells))
         had_text = self.rows[number][0]
         off = not cells[0] or number in self.disabled and had_text
         self.lines[number] = ("//" if off else "") + self.make_line(cells)
@@ -274,8 +300,8 @@ class Window(tk.Tk):
         self.set_icon()
         self.withdraw()  # show it when it is ready
         theme.use(self)
-        self.geometry("1180x640")
-        self.minsize(980, 380)
+        self.geometry("1382x640")
+        self.minsize(1138, 380)
         self.file = None
         self.file_time = None  # (file on disk, its last change) that the table shows
         self.changed = False   # True = not saved yet
@@ -286,6 +312,7 @@ class Window(tk.Tk):
         self.drag = None    # (line number, y) of the row under the pressed mouse button
         self.icons = {}  # name -> pictures of the button
         self.red_icons = {}
+        self.faded_icons = {}  # for the rows of the other team and the other roles
 
         self.banner = tk.Canvas(self, height=88, background=theme.BACK, highlightthickness=0)
         self.banner.pack(fill="x")
@@ -323,12 +350,18 @@ class Window(tk.Tk):
         ttk.Label(top, text="Hero").pack(side="left")
         self.hero_box = HeroBox(top, self.choose_hero)
         self.hero_box.pack(side="left", padx=6)
+        app.state["team"] = "dire" if LAST_TEAM.exists() and LAST_TEAM.read_text(encoding="utf-8").strip() == "dire" else "radiant"
+        role = LAST_ROLE.read_text(encoding="utf-8").strip() if LAST_ROLE.exists() else ""
+        app.state["role"] = role if role in app.ROLES else app.ROLES[0]
+        self.team_box = self.choice_box(top, "Side", ["radiant", "dire"], app.state["team"], self.choose_team)
+        self.role_box = self.choice_box(top, "Role", app.ROLES, app.state["role"], self.choose_role)
         ttk.Label(top, text="Default TTS").pack(side="left", padx=(12, 0))
-        self.voice_box = ttk.Combobox(top, state="readonly", width=28)
-        self.voice_box.pack(side="left", padx=6)
+        voices = ttk.Frame(top)  # gets smaller in a narrow window, because it is packed last
+        self.voice_box = ttk.Combobox(voices, state="readonly", width=28, style="Voice.TCombobox", postcommand=self.widen_voices)
         self.voice_box.bind("<<ComboboxSelected>>", lambda event: self.change_voice())
-        self.reload_button = self.icon_button(top, "Reload voices", self.reload_voices)
-        self.reload_button.pack(side="left")
+        self.reload_button = self.icon_button(voices, "Reload voices", self.reload_voices)
+        self.reload_button.pack(side="right")
+        self.voice_box.pack(side="left", padx=6, fill="x", expand=True)
         self.voices_found = None  # True or False when the search is ready
 
         self.mute_button = self.icon_button(top, "Mute", self.mute)
@@ -343,6 +376,7 @@ class Window(tk.Tk):
         self.volume_bar.bind("<ButtonRelease-1>", lambda event: self.save_volume())
         self.volume_bar.bind("<MouseWheel>", self.wheel_volume)
         theme.Tip(self.volume_bar, "Volume")
+        voices.pack(side="left")
 
         bottom = ttk.Frame(self, padding=(12, 10))
         bottom.pack(side="bottom", fill="x")
@@ -363,8 +397,10 @@ class Window(tk.Tk):
         self.table = ttk.Treeview(middle, columns=COLUMNS + ["play"], displaycolumns=["reminder", "play"] + SHOWN[1:], show="tree headings", selectmode="browse")
         self.checked = tk.PhotoImage(file=CHECKED)
         self.unchecked = tk.PhotoImage(file=UNCHECKED)
-        self.mixed = tk.PhotoImage(file=MIXED)
-        self.table.heading("#0", image=self.checked, command=self.toggle_all)
+        self.header_boxes = [self.header_box(file) for file in [CHECKED, MIXED, UNCHECKED]]
+        self.faded_checked = tk.PhotoImage(file=CHECKED, format=FADED)
+        self.faded_unchecked = tk.PhotoImage(file=UNCHECKED, format=FADED)
+        self.table.heading("#0", image=self.header_boxes[0], command=self.toggle_all)
         self.table.column("#0", width=42, minwidth=42, stretch=False)  # checkbox
         for name, width in WIDTHS.items():
             self.table.heading(name, text=name, anchor="w")
@@ -427,11 +463,14 @@ class Window(tk.Tk):
         """Button with an icon. The text shows only as a tip under the mouse."""
         if not self.icons:
             sheet = tk.PhotoImage(master=self, file=ICONS)
+            faded = tk.PhotoImage(master=self, file=ICONS, format=FADED)
             for column, icon in enumerate(ICON_NAMES):
                 pictures = [tk.PhotoImage(master=self, width=ICON_SIZE, height=ICON_SIZE) for row in range(4)]
                 for row, picture in enumerate(pictures):
                     self.copy_picture(sheet, column, row, ICON_SIZE, ICON_SIZE, picture)
                 normal, dim, dark, self.red_icons[icon] = pictures
+                self.faded_icons[icon] = tk.PhotoImage(master=self, width=ICON_SIZE, height=ICON_SIZE)
+                self.copy_picture(faded, column, 0, ICON_SIZE, ICON_SIZE, self.faded_icons[icon])
                 self.icons[icon] = (dark if icon == "Save and apply" else normal, "disabled", dim)
         button = ttk.Button(parent, text=name, image=self.icons[name], compound="image", style=style, command=command)
         theme.Tip(button, {"Undo": "Undo (Ctrl+Z)", "Redo": "Redo (Ctrl+Y)"}.get(name, ""))
@@ -542,16 +581,17 @@ class Window(tk.Tk):
         for row in self.table.get_children():
             box = self.table.bbox(row)
             if box:
+                icons = self.faded_icons if self.is_for_others(int(row)) else {name: icon[0] for name, icon in self.icons.items()}
                 self.row_icons.create_rectangle(0, box[1], width, box[1] + box[3], width=0, tags=("back", f"row{row}"))
                 for name, x in ROW_ICONS.items():
-                    picture = self.red_icons[name] if self.pointed == (row, name) and name == "Delete" else self.icons[name][0]
+                    picture = self.red_icons[name] if self.pointed == (row, name) and name == "Delete" else icons[name]
                     self.row_icons.create_image(x, box[1] + box[3] // 2, image=picture)
                 cell = self.table.bbox(row, "play")
                 if cell:
                     place = cell[0], place[1] if place else box[1], box[1] + box[3]
                     y = box[1] - place[1]
                     self.play_icons.create_rectangle(0, y, PLAY_WIDTH, y + box[3], width=0, tags=("back", f"row{row}"))
-                    picture = self.red_icons["Stop"] if int(row) == self.playing else self.icons["Play"][0]
+                    picture = self.red_icons["Stop"] if int(row) == self.playing else icons["Play"]
                     self.play_icons.create_image(PLAY_WIDTH // 2, y + box[3] // 2, image=picture)
                 self.color_icons(row)
         if place:
@@ -563,7 +603,7 @@ class Window(tk.Tk):
 
     def color_icons(self, row):
         tags = self.table.item(row, "tags")
-        tag = next((tag for kind in ["glow", "selected", "stripe"] for tag in tags if tag.startswith(kind)), None)
+        tag = next((tag for kind in ["glow", "selected", "other", "stripe"] for tag in tags if tag.startswith(kind)), None)
         for canvas in [self.row_icons, self.play_icons]:
             canvas.itemconfigure(f"row{row}", fill=self.table.tag_configure(tag, "background") if tag else theme.PANEL)
 
@@ -707,6 +747,13 @@ class Window(tk.Tk):
             self.table.item(number, tags=new)
             self.color_icons(number)
 
+    def header_box(self, file):
+        """Checkbox of the header, with space on its right. So it is exactly above the ones of the rows."""
+        box = tk.PhotoImage(file=file)
+        picture = tk.PhotoImage(width=box.width() + 6, height=box.height())
+        self.copy_picture(box, 0, 0, box.width(), box.height(), picture)
+        return picture
+
     def copy_picture(self, sheet, column, row, width, height, target):
         """Copy one small picture out of a sheet."""
         x, y = column * width, row * height
@@ -723,6 +770,55 @@ class Window(tk.Tk):
         self.load_file()
         self.table.focus_set()
         return True
+
+    def choice_box(self, parent, name, items, chosen, choose):
+        """Combobox at the top with its name."""
+        ttk.Label(parent, text=name).pack(side="left", padx=(12, 0))
+        box = ttk.Combobox(parent, values=items, state="readonly", width=max(map(len, items)))
+        box.set(chosen)
+        box.bind("<<ComboboxSelected>>", lambda event: choose())
+        box.pack(side="left", padx=6)
+        return box
+
+    def choose_team(self):
+        """Rules of the other team do not play. Works at once, also with unsaved changes, and is remembered for the next start."""
+        self.choose("team", self.team_box.get(), LAST_TEAM)
+
+    def choose_role(self):
+        """The same for the role: rules of other roles do not play."""
+        self.choose("role", self.role_box.get(), LAST_ROLE)
+
+    def choose(self, kind, name, path):
+        if name == app.state[kind]:
+            return
+        app.state[kind] = name
+        try:
+            path.write_text(name, encoding="utf-8")
+        except OSError as error:
+            print(f"{kind.capitalize()} ERROR:", error, flush=True)
+        self.show_others()
+        self.show_selected()
+        self.draw_icons()
+
+    def is_for_others(self, number):
+        """The rule is for the other team or another role. This does not change its checkbox, and it can still be edited."""
+        if not self.rules[number] and number not in self.file.disabled:
+            return False  # bad rows stay red
+        side, role = self.file.rows[number][7].lower(), self.file.rows[number][9].lower()
+        return side in ["radiant", "dire"] and side != app.state["team"] or role in app.ROLES and role != app.state["role"]
+
+    def show_others(self):
+        """Fade the rows of the other team and the other roles."""
+        for number in self.rules:
+            other, off = self.is_for_others(number), number in self.file.disabled
+            boxes = (self.faded_checked, self.faded_unchecked) if other else (self.checked, self.unchecked)
+            self.table.item(number, image=boxes[off])
+            self.set_tag(number, "other", "other" if other else "")
+
+    def widen_voices(self):
+        """The list needs space for the names, also if its field is small."""
+        more = max(0, 255 - self.voice_box.winfo_width())
+        ttk.Style(self).configure("Voice.TCombobox", postoffset=(0, 0, more, 0))
 
     def load_file(self):
         """Read the file, only if it is new or changed."""
@@ -767,19 +863,24 @@ class Window(tk.Tk):
                 tags = [] if self.rules[number] else ["bad"]
             if i % 2:
                 tags.append("stripe")
-            cells = cells[:6] + [voice_name(cells[6])]
-            box = self.unchecked if number in self.file.disabled else self.checked
-            self.table.insert("", "end", iid=str(number), values=cells, tags=tags, image=box)
+            self.table.insert("", "end", iid=str(number), values=[self.shown(cells, name) for name in COLUMNS], tags=tags)
+        self.show_others()
         self.glowing = {number: start for number, start in self.glowing.items() if number in self.rules}
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
         off = len(self.file.disabled)
-        self.table.heading("#0", image=self.checked if not off else self.unchecked if off == len(self.file.rows) else self.mixed)
+        self.table.heading("#0", image=self.header_boxes[0 if not off else 2 if off == len(self.file.rows) else 1])
         self.show_ended()
         voices = voice_list()
         self.voice_box["values"] = voices[1:]
         voice = self.file.voice()
         self.voice_box.set(next((item for item in voices if voice_id(item) == voice), voice))
+
+    @staticmethod
+    def shown(cells, column):
+        """Text of a cell in the table."""
+        cell = cells[COLUMNS.index(column)]
+        return voice_name(cell) if column == "TTS" else cell or USUAL.get(column, "")
 
     def read_rule(self, line):
         """The rule as the app reads it, or None if the line is bad."""
@@ -831,8 +932,9 @@ class Window(tk.Tk):
         if number is None:
             return
         self.close_editor()
-        cell = self.file.rows[number][COLUMNS.index(column)]
-        lists = {"reminder": ["[beep]", "[ping]"], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "TTS": voice_list()}
+        text = self.shown(self.file.rows[number], column)
+        lists = {"reminder": ["[beep]", "[ping]"], "side": ["common", "radiant", "dire"], "role": ["common"] + app.ROLES,
+                 "volume": [f"{percent}%" for percent in range(100, 0, -10)], "end": ["inf"], "reading speed": ["", "x1.5", "x2", "x3"], "TTS": voice_list()}
         if column == "count":
             self.editor = ttk.Spinbox(self.table, from_=1, to=20)
         elif column in lists:
@@ -841,7 +943,7 @@ class Window(tk.Tk):
         else:
             self.editor = ttk.Entry(self.table)
         self.editor.cell = number, column
-        self.editor.insert(0, voice_name(cell) if column == "TTS" else cell or ("1" if column == "count" else ""))
+        self.editor.insert(0, text or ("1" if column == "count" else ""))
         self.editor.select_range(0, "end")
         self.editor.bind("<Return>", lambda event: self.finish_edit())
         self.editor.bind("<Escape>", lambda event: self.close_editor())
@@ -884,7 +986,11 @@ class Window(tk.Tk):
             text = voice_id(text)
         elif column == "count" and text == "1":
             text = ""  # empty = 1
-        test = ["text"] + [""] * 6
+        elif column in ["side", "role"]:
+            text = "" if text.lower() == "common" else text.lower()
+        elif column == "volume":
+            text = app.clean_percent(text)
+        test = ["text"] + [""] * 9
         test[COLUMNS.index(column)] = text or ("text" if column == "reminder" else "")
         if "|" in text or "/*" in text or text.startswith("//") or not self.read_rule("|".join(test)):
             self.show_status(f"Wrong {column}: {HINTS[column]}")
@@ -908,7 +1014,7 @@ class Window(tk.Tk):
         selected = self.selected()
         for number in self.rules:
             tags = self.table.item(number, "tags")
-            color = "selected_dim" if "disabled" in tags or "ended" in tags else "selected"
+            color = "selected_other" if "other" in tags else "selected_dim" if "disabled" in tags or "ended" in tags else "selected"
             self.set_tag(number, "selected", color if number == selected else "")
 
     def toggle_all(self):

@@ -20,19 +20,22 @@ PORT = int(os.environ.get("REMINDER_PORT", 44444))  # another port is only for t
 MAX_BODY = 1 << 20  # Dota sends less than 1 KB
 REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
 VOLUME = ROOT / "volume.txt"    # volume bar of the window, 0 to 100
-BEEP_VOLUME = 0.5  # 0 to 1, at volume 100
+# 0 to 1, at volume 100: as loud as the voices of Windows (-18 LUFS). High tones sound louder, so ping is smaller
+BEEP_VOLUME = 0.19
+PING_VOLUME = 0.15
 
 LOST = 15  # seconds without data from Dota until the match counts as over. Dota can be silent for 12 seconds
 LOST_PAUSED = 45  # the same while paused: with an old .cfg Dota sends only every 30 seconds then
 
+ROLES = ["hard support", "support", "mid lane", "safe lane", "off lane"]  # of the player. A rule can also be for all: common
 HEADER = re.compile(r"reminder\s*\|\s*start\s*\|")  # line with the column names
 
 said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
-state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False, "volume": 100,
-         "preview": 0}  # number of the rule that plays because the user clicked on Play, 0 = none
+state = {"clock": None, "day": None, "hero": "default", "team": "radiant", "role": ROLES[0], "voice": "", "file": None,
+         "muted": False, "volume": 100, "preview": 0}  # number of the rule that plays because the user clicked on Play, 0 = none
 sync = {"clock": 0, "time": 0, "heard": 0, "runs": False, "behind_since": None}
 # exact clock at a PC time, time of last data, False = paused, Dota sends an older clock than ours since this time
 lock = threading.RLock()     # Dota data and run_clock() never work at the same time
@@ -64,10 +67,43 @@ def read_voice(text):
     return options[text]
 
 
+def read_side(text):
+    """Team that a rule is for: "radiant" or "dire", empty = common."""
+    side = text.lower()
+    if side not in ["", "common", "radiant", "dire"]:
+        raise ValueError
+    return "" if side == "common" else side
+
+
+def read_role(text):
+    """Role that a rule is for: one of ROLES, empty = common."""
+    role = text.lower()
+    if role not in ["", "common"] + ROLES:
+        raise ValueError
+    return "" if role == "common" else role
+
+
+def read_percent(text):
+    """"50%" or "50" -> 50"""
+    number = text.removesuffix("%").strip()
+    if not number.isdigit() or int(number) > 100:
+        raise ValueError
+    return int(number)
+
+
+def clean_percent(text):
+    """How the table and the file show a volume: "50" -> "50%", and 100 is empty. Wrong text stays."""
+    try:
+        number = read_percent(text)
+    except ValueError:
+        return text
+    return "" if number == 100 else f"{number}%"
+
+
 def read_line(line):
     """Turn one table line into a reminder. ValueError = bad line."""
-    cells = [cell.strip() for cell in line.split("|")] + [""] * 7
-    text, start, end, interval, speed, count, voice_id = cells[:7]
+    cells = [cell.strip() for cell in line.split("|")] + [""] * 10
+    text, start, end, interval, speed, count, voice_id, side, volume, role = cells[:10]
     text = text.strip('"\u201c\u201d')  # old files have quotes
     sound = text[1:-1].lower() if text.startswith("[") and text.endswith("]") else ""
     if "|" not in line or not text or sound and sound not in SOUNDS:
@@ -81,6 +117,9 @@ def read_line(line):
         "speed": float(speed.lower().strip("x ") or 1),
         "count": int(count or 1),  # play this many times in a row
         "voice": read_voice(voice_id),  # empty = voice of the TTS line
+        "side": read_side(side),  # empty = common
+        "volume": read_percent(volume or "100"),  # percent of the volume of the app
+        "role": read_role(role),  # empty = common
     }
     if "|" not in line or not text or reminder["interval"] < 0 or not 0 < reminder["speed"] < 100 or not 1 <= reminder["count"] <= 20:
         raise ValueError
@@ -154,7 +193,7 @@ def run_reminders(clock):
     """Return the reminders of the file that are due now, in the order of the file."""
     due_now = []
     for reminder in reminders:
-        if clock < reminder["start"]:
+        if clock < reminder["start"] or reminder["side"] not in ["", state["team"]] or reminder["role"] not in ["", state["role"]]:
             continue
         interval = reminder["interval"]
         number = (clock - reminder["start"]) // interval if interval else 0
@@ -174,10 +213,11 @@ def play_all(text, due_now, preview=0):
         speak(text, voice_name=state["voice"])
     for reminder in due_now:
         if reminder["sound"]:
-            play(SOUNDS[reminder["sound"]], reminder["count"], preview)
+            play(SOUNDS[reminder["sound"]], reminder["count"], preview, reminder["volume"])
         else:
+            voice_name = reminder["voice"] or ("" if preview else state["voice"])
             for i in range(reminder["count"]):
-                speak(reminder["text"], reminder["speed"], reminder["voice"] or ("" if preview else state["voice"]), preview)
+                speak(reminder["text"], reminder["speed"], voice_name, preview, reminder["volume"])
 
 
 previews = count_up(1)
@@ -206,10 +246,20 @@ def stop_preview():
     stop_speech()
 
 
-def make_sound(tone, seconds, count):
-    """Make a small wav sound in memory: count beeps with short pauses."""
+def part_of(volume, percent):
+    """Volume of a rule: percent of the volume of the app. Never 0 by rounding."""
+    return max((volume * percent + 50) // 100, 1) if volume and percent else 0
+
+
+def loudness(volume):
+    """Volume 0 to 100 -> 0 to 1. Speech of Windows gets 0.25 dB quieter with each step, so the sounds must do the same."""
+    return 10 ** ((volume - 100) * 0.25 / 20) if volume else 0
+
+
+def make_sound(tone, seconds, count, volume):
+    """Make a small wav sound in memory: count beeps with short pauses. volume is 0 to 1."""
     rate = 44100
-    beep = array("h", [int(math.sin(2 * math.pi * tone * n / rate) * BEEP_VOLUME * 32767) for n in range(int(rate * seconds))])
+    beep = array("h", [int(math.sin(2 * math.pi * tone * n / rate) * volume * 32767) for n in range(int(rate * seconds))])
     pause = bytes(int(rate * 0.08) * 2)
     file = io.BytesIO()
     with wave.open(file, "wb") as sound:
@@ -220,21 +270,22 @@ def make_sound(tone, seconds, count):
     return file.getvalue()
 
 
-BEEP_SOUND = make_sound(800, 0.25, 1)
-SOUNDS = {"beep": BEEP_SOUND, "ping": make_sound(1500, 0.15, 3)}  # words without quotes in the file
+BEEP_SOUND = make_sound(800, 0.25, 1, BEEP_VOLUME)
+SOUNDS = {"beep": BEEP_SOUND, "ping": make_sound(1500, 0.15, 3, PING_VOLUME)}  # words without quotes in the file
 HEAD = 44  # bytes before the samples in a wav file
 
 
-@lru_cache(maxsize=4)  # calculate again only if the volume changed
+@lru_cache(maxsize=16)  # calculate again only if the volume changed
 def with_volume(sound, volume):
-    samples = array("h", sound[HEAD:])
-    return sound[:HEAD] + array("h", [sample * volume // 100 for sample in samples]).tobytes()
+    samples, loud = array("h", sound[HEAD:]), loudness(volume)
+    return sound[:HEAD] + array("h", [int(sample * loud) for sample in samples]).tobytes()
 
 
 sound_lock = threading.Lock()  # one sound at a time
 
 
-def play(sound, count=1, preview=0):
+def play(sound, count=1, preview=0, volume=100):
+    """volume is percent of the volume of the app."""
     import winsound
     with sound_lock:
         try:
@@ -243,7 +294,7 @@ def play(sound, count=1, preview=0):
                     return
                 if i:
                     time.sleep(0.2)
-                winsound.PlaySound(with_volume(sound, state["volume"]), winsound.SND_MEMORY)
+                winsound.PlaySound(with_volume(sound, part_of(state["volume"], volume)), winsound.SND_MEMORY)
         except RuntimeError as error:
             print("Sound ERROR:", error, flush=True)
 
@@ -273,7 +324,7 @@ def start_voice():
     )
 
 
-def speak(text, speed=1, voice_name="", preview=0):
+def speak(text, speed=1, voice_name="", preview=0, volume=100):
     """One PowerShell stays open and reads lines aloud. Starting it every time is slow. Returns when the text was spoken."""
     global voice, speaking
     # Windows speed is -10 to 10, 10 = 3 times faster
@@ -287,7 +338,7 @@ def speak(text, speed=1, voice_name="", preview=0):
             if is_stopped(preview):  # after "speaking" and "voice" are set, so stop_speech() never misses a text
                 return
             print(text, flush=True)
-            voice.stdin.write(f"{voice_name}|{rate}|{state['volume']}|{text}\n")
+            voice.stdin.write(f"{voice_name}|{rate}|{part_of(state['volume'], volume)}|{text}\n")
             voice.stdin.flush()
             for answer in voice.stdout:
                 if answer.strip() == "done":

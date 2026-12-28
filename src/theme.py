@@ -19,6 +19,7 @@ RED = "#ff7a70"
 FONT = ("Consolas", 12)
 TITLE_FONT = ("Consolas", 22, "bold")
 CAPTION_FONT = ("Consolas", 10, "bold")
+OTHERS = 0.7          # how much the rows of the other team and the other roles fade
 GLOW_STEPS = 16       # from full light to normal, one step per tick of the window
 
 
@@ -54,7 +55,7 @@ def use(window):
     style.layout("Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"sticky": ""})]})])
     style.configure("Treeview.Item", padding=(8, 0, 0, 0))  # checkboxes exactly below the one in the header
     style.map("Treeview", background=[], foreground=[])  # the tags of add_row_colors do it
-    style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Consolas", 12, "bold"), padding=(6, 6),
+    style.configure("Treeview.Heading", background=BACK, foreground=GOLD, font=("Consolas", 12, "bold"), padding=(6, 6, 0, 6),
                     bordercolor=LINE, lightcolor=BACK, darkcolor=BACK)
     style.map("Treeview.Heading", background=[("active", STRIPE)])
 
@@ -87,6 +88,9 @@ def add_row_colors(table):
             table.tag_configure(f"{name}{step}", background=mix(back, GOLD, part), foreground=mix(text, BACK, min(1, part * 1.6)))
     table.tag_configure("selected", background=SELECTED, foreground="#ffffff")
     table.tag_configure("selected_dim", background=SELECTED, foreground="#8fa9b3")
+    # rules of the other team or another role: the whole row fades. Their icons are pictures that let 30% through
+    table.tag_configure("selected_other", background=SELECTED, foreground=mix("#ffffff", SELECTED, OTHERS))
+    table.tag_configure("other", background=BACK, foreground=mix(TEXT, BACK, OTHERS))
     table.tag_configure("stripe", background=STRIPE)
     table.tag_configure("bad", foreground=RED)
     table.tag_configure("disabled", foreground=FAINT)

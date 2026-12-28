@@ -58,7 +58,7 @@ def set_autostart():
     old = os.path.join(STARTUP, "rune-reminder.bat")
     if os.path.exists(old):
         os.remove(old)
-    answer = input("Start with Windows? y/n: ").strip().lower()
+    answer = input("Start with Windows? y/N (Enter = no): ").strip().lower()
     if answer == "y":
         with open(path, "w", encoding="utf-8") as file:
             file.write(f"import os\nos.startfile({os.path.join(HERE, 'start.pyw')!r})\n")
