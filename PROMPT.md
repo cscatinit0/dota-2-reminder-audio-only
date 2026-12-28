@@ -7,26 +7,28 @@ It reads the game clock from Dota 2 and plays beeps or speaks text at set times.
 - All reminders come from text files. The only one in code is "Clock is 0 seconds." at 0:00, to check sync.
 
 ## Files
-Python code in `src`, all other files in the project folder.
+Python code, pictures and texts in `src`, all inside the exe, so it works in any folder. All files that the user or the app changes are in `%APPDATA%\Dota2Reminder`: `reminders`, `last_hero.txt`, `volume.txt`, `TTS_options.txt`. The first start makes this folder, and copies these files if they are in the project folder.
+- `src/files.py`: these folders, and the first start
 - `src/gui.py`: the window, it also starts the server
 - `src/theme.py`: colors and ttk style of the window. `src/banner_day.png`, `src/banner_night.png`: picture on top, `src/planets.png`: three planets for hour, minute and second. Put all inside the exe too
 - `src/rune_reminder.py`: server, timing, sound and speech
 - `start.pyw`: runs `src/gui.py` without any console window. `start.bat`: the same with `pythonw`, a console flashes for a moment. Start PowerShell with `CREATE_NO_WINDOW` too
 - `reminders/default.txt`, `reminders/oracle.txt`: reminder files
-- `heroes.txt`: all Dota 2 hero names, one per line
+- `src/heroes.txt`: all Dota 2 hero names, one per line
 - `last_hero.txt`: hero chosen last time, `volume.txt`: volume of the app
-- `TTS_options.txt`: installed voices with ids
+- `TTS_options.txt`: installed voices with ids. Make it at the first start
+- `src/default.txt`: first `default.txt`, without a voice
 - `src/tts_options.py`, `tts_options.bat`: fill `TTS_options.txt`
 - `gamestate_integration_runes.cfg`: Dota config
 - `src/setup.py`, `setup.bat`: install
-- `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`. The exe reads all other files next to it
+- `build.bat`: makes `Dota2Reminder.exe` in the project folder: one file, no console, with PyInstaller in its own venv in `build`.
 - `src/exe.spec`: settings of PyInstaller for `build.bat`. Leave out what the app never uses (ssl, time zones and translations of Tcl, files that are part of Windows 10), so the exe starts faster
 - `icon.ico`: icon of the window, taskbar and exe, 16 to 256 px: orrery like the one of Oracle: gold sun with a moon crescent at its bottom left, teal plate, three orbits with one planet each, outer ring with six red gems, wide at the bottom, thin at the top with a gap (part of the design, not broken), gold pointer at the bottom. Simpler for small sizes
 - `icon.svg`: the same icon, animated with CSS: the planets are the clock (inner = hour, middle = minute, outer = second) and show the PC time when opened in a browser. Show it on top of the README
 - `README.md`: how to install and use the app
 - `CLAUDE.md`: short docs: files, how it works, reminder format, rules
 - `AGENTS.md`: one line that points to `CLAUDE.md`
-- `.gitignore`: `__pycache__/`, `last_hero.txt`, `volume.txt`, `build/`, `*.exe`
+- `.gitignore`: `__pycache__/`, `TTS_options.txt`, `last_hero.txt`, `volume.txt`, `.root`, `build/`, `*.exe`
 
 Every .bat file: `@echo off`, `cd /d "%~dp0"`, run the script, `pause` (no `pause` in `start.bat`).
 `setup.bat` also stops with a message if Python is not installed.
@@ -40,8 +42,8 @@ Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
     "uri"        "http://127.0.0.1:44444"
     "timeout"    "5.0"
     "buffer"     "0.050"
-    "throttle"   "0.5"
-    "heartbeat"  "1.0"
+    "throttle"   "0.1"
+    "heartbeat"  "0.1"
     "data"
     {
         "map"    "1"
@@ -50,7 +52,7 @@ Dota sends JSON with HTTP POST to `http://127.0.0.1:44444`. Config file:
 ```
 
 - Used fields: `map.clock_time`, `map.matchid`, `map.game_state`, `map.paused`. `map` can be missing.
-- Clock is negative before 0:00.
+- Clock is negative before 0:00. Dota cuts off the decimals: -49.5 comes as -49, and 0 comes for 2 seconds.
 - Run reminders only when `game_state` is `DOTA_GAMERULES_STATE_PRE_GAME` or `DOTA_GAMERULES_STATE_GAME_IN_PROGRESS`.
 - Answer 200 first, then do the work.
 
@@ -84,7 +86,7 @@ ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 - Bad row (bad time, unknown id, unknown sound in [ ], no text): skip it, print it, and say "oracle reminders have a bad line."
 
 ## Timing
-- Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. The first message after such a hole has an old clock: ignore a clock that is behind, unless the next one is behind too. Stop it while `map.paused` is true, or if Dota repeats the same clock. No data for 15 seconds (45 while paused): no match.
+- Dota sends late, and sometimes nothing for 11 seconds while the game goes on. Count the seconds in the app in its own thread, play reminders from this clock, and correct it with every message. The first message after such a hole has an old clock: ignore a clock that is behind, unless it is still behind after 1 second. Stop it while `map.paused` is true, or if Dota repeats the same clock. No data for 15 seconds (45 while paused): no match.
 - Every reminder plays once per due time. Remember what was already played.
 - The clock can jump: speech can be up to 5 seconds late, a sound only 2 seconds. Later than that: skip it.
 - New match id: forget what was played. Same id after a disconnect: keep it.
@@ -97,7 +99,7 @@ ping runes   | 00:00 | inf | 02:00     | x2            |       | 2     |
 
 ## Speech
 - Use Windows `System.Speech` through PowerShell. Use `pwsh` if installed, it finds more voices. If not, use `powershell`.
-- Keep one PowerShell open and send it lines: voice, speed, text. Starting it for every text is too slow. Start it again if it died.
+- Keep one PowerShell open and send it lines: voice, speed, text. Starting it for every text is too slow. Start it again if it died. Mute and Stop close it, to stop the text that is being spoken, and a new one starts at once.
 - Wrong voice name: use the Windows default voice.
 - Speed x1 is rate 0 and x3 is rate 10: `rate = round(10 * log(speed, 3))`, limited to -10..10.
 
@@ -133,6 +135,7 @@ Use tkinter. The server runs in a background thread. Closing the window stops th
 - Middle: table with all reminders, same columns as the file. Bad rows are red.
 - Bottom: Add, Undo, Redo, "Save and apply", and on the right "MUTED" while muted.
 - Edit in the table: one click on a cell, or Enter, opens a field over the cell: Enter = ready, Tab = next cell, Escape = cancel. Show a short hint at the bottom right, in red if the value is wrong. `count` is a number control, reminder, end, TTS and speed have a list.
+- Column with a play icon right after the reminder column: reads the text once (or plays the sound once), with the voice and speed of the row, as the table shows it, also if the rule is off or not saved. While it plays the icon is a red stop icon, a click stops it. Play on another row, or a change of the table, stops the old one. Never stop reminders of the match with it.
 - Icons at the end of each row: duplicate and delete, delete turns red under the mouse. The Delete key works too. Ask before deleting. Rows can be dragged to another place, a gold line shows where.
 - Add makes an empty rule below the selected one and opens its text. A rule without text is always disabled, it turns on when it gets a text.
 - Changes stay in the table until "Save and apply" writes the file. Unsaved changes: show it in the title, and ask before choosing another hero or closing.

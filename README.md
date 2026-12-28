@@ -29,7 +29,7 @@ No other packages are needed.
 3. Play. At match start the app says which file it uses, like "oracle reminders ready." At 0:00 it says "Clock is 0 seconds."
 
 The app does not see which hero you play, so choose it before each match. It remembers the last one.
-**Mute** (top right) silences everything at once, press **Unmute** to hear it again. Missed reminders are not played later.
+**Mute** (top right) silences everything at once, also a text that is being spoken, press **Unmute** to hear it again. Missed reminders are not played later.
 The **volume bar** beside it changes the volume of beeps and speech: click, drag, or use the mouse wheel. You hear a beep to check it, and the app remembers it.
 The picture at the top left is an orrery that shows the time of your PC: inner planet = hour, middle = minute, outer = second, 12 is at the top. The big numbers on the right show the game clock. The banner changes with day and night of the game.
 The sun or moon beside the game clock shows if it is day or night in the match, as Dota reports it.
@@ -40,11 +40,14 @@ Closing the window stops the app.
 ## Make an .exe (optional)
 Run `build.bat`. It downloads PyInstaller into the `build` folder and makes `Dota2Reminder.exe` in this folder. Close the app first.
 
-- The .exe uses the same `reminders` folder and settings as `start.pyw`.
-- To use it on another computer without Python, copy `Dota2Reminder.exe`, `reminders`, `heroes.txt`, `TTS_options.txt` and `gamestate_integration_runes.cfg` together. Put the .cfg by hand in `dota 2 beta\game\dota\cfg\gamestate_integration`. Voices can be different there.
+- It works in any folder and needs no other files. It uses the same reminders and settings as `start.pyw`.
+- To use it on another computer without Python, copy `Dota2Reminder.exe`. Put `gamestate_integration_runes.cfg` by hand in `dota 2 beta\game\dota\cfg\gamestate_integration`. To take your reminders with you, copy the folder below too. Voices can be different there.
 - `Dota2Reminder.exe` has the app icon. `start.pyw` always has the Python icon, as every .pyw file.
 - The .exe is not signed, so Windows or an antivirus can show a warning.
 - After changing the Python code, run `build.bat` again.
+
+## Your files
+Your reminders and settings are in `%APPDATA%\Dota2Reminder`. Press Win+R and paste this to open it. The first start makes this folder. If there is a `reminders` folder in the project, it copies your files from there once, and does not use the old ones any more.
 
 ## Edit reminders in the window
 ![One click on a cell opens it](screenshots/edit.png)
@@ -53,6 +56,7 @@ The buttons show only icons. Keep the mouse on a button to see its name.
 
 - **Edit**: click a cell. Enter = ready, Tab = next cell, Escape = cancel.
 - **Add**: makes an empty rule below the selected one. It is off until you write its text.
+- **Play**: click the icon right after the reminder to hear its text once, with its voice and speed. While it plays the icon is a red square, click it to stop. It works also for rules that are off or not saved, but not while muted.
 - **Duplicate**, **Delete**: click the icons at the end of a row. The Delete key works too. The app asks before it deletes.
 - **Drag** a row with the mouse to move it. Rules of the same time play one after another, top rule first.
 - **Checkbox**: turn a rule (one reminder line) on or off without deleting it. The Space key does the same for the selected rule. The checkbox at the top turns all rules on or off.
@@ -85,7 +89,7 @@ ping runes | 00:00 | inf | 02:00 | x2 | | |
 ```
 
 ## Edit reminders in a text editor
-Files are in the `reminders` folder: `oracle.txt`, `shadow_fiend.txt`, and so on. Small letters, `_` for spaces.
+Files are in the folder `%APPDATA%\Dota2Reminder\reminders`: `oracle.txt`, `shadow_fiend.txt`, and so on. Small letters, `_` for spaces.
 
 ```
 // comment
@@ -117,8 +121,7 @@ Not every Windows voice works in the app. `TTS_options.txt` shows the ones that 
 - `start.pyw`: starts the app. `start.bat` does the same, but a console flashes for a moment
 - `build.bat`: makes `Dota2Reminder.exe`
 - `setup.bat`: installs the Dota config
-- `tts_options.bat`: fills `TTS_options.txt`
-- `reminders`: reminder files
+- `tts_options.bat`: fills `TTS_options.txt` in `%APPDATA%\Dota2Reminder`
+- `reminders`: reminder files for the first start
 - `icon.ico`: icon of the app, `icon.svg`: animated version, open it in a browser
-- `heroes.txt`: names in the hero list
-- `src`: Python code
+- `src`: Python code, pictures, hero names and first reminders

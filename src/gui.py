@@ -1,4 +1,4 @@
-"""Window of the app. Run start.pyw. Edits the files in the reminders folder, the app reloads them itself."""
+"""Window of the app. Run start.pyw. Edits the reminder files in %APPDATA%\\Dota2Reminder, the app reloads them itself."""
 import ctypes
 import math
 import os
@@ -11,12 +11,13 @@ from ctypes.wintypes import POINT
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+import files
 import rune_reminder as app
 import theme
 import tts_options
 
-HEROES = app.ROOT / "heroes.txt"        # names for the hero list
-LAST_HERO = app.ROOT / "last_hero.txt"  # chosen again at next start
+HEROES = files.SRC / "heroes.txt"         # names for the hero list, inside the .exe too
+LAST_HERO = files.ROOT / "last_hero.txt"  # chosen again at next start
 BANNER_DAY = Path(__file__).parent / "banner_day.png"  # inside the .exe too
 BANNER_NIGHT = Path(__file__).parent / "banner_night.png"
 PLANETS = Path(__file__).parent / "planets.png"  # planets of the orrery in the banner: hour, minute, second
@@ -30,7 +31,7 @@ DIGIT_STEP = 24                                # from one digit to the next, the
 SUN = Path(__file__).parent / "sun.png"
 MOON = Path(__file__).parent / "moon.png"
 ICONS = Path(__file__).parent / "icons.png"    # icons of the buttons: normal, dim, dark for gold buttons, red
-ICON_NAMES = ["Add", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute", "Reload voices"]
+ICON_NAMES = ["Add", "Duplicate", "Delete", "Undo", "Redo", "Save and apply", "Mute", "Unmute", "Reload voices", "Play", "Stop"]
 ICON_SIZE = 20
 MIXED = Path(__file__).parent / "mixed.png"    # check all box if only some rules are on
 CHECKED = Path(__file__).parent / "checked.png"
@@ -42,7 +43,8 @@ TICK = 250     # milliseconds. How often the window looks for something new to d
 COLUMNS = ["reminder", "start", "end", "interval", "reading speed", "count", "TTS"]  # order in the file
 SHOWN = ["reminder", "start", "interval", "end", "count", "TTS", "reading speed"]    # order in the window
 ROW_ICONS = {"Duplicate": 20, "Delete": 54}  # icons at the end of each row, and their x
-WIDTHS = {"reminder": 330, "start": 76, "interval": 92, "end": 76, "count": 72, "TTS": 250, "reading speed": 140}
+PLAY_WIDTH = 34  # column of the Play icons, after the reminder
+WIDTHS = {"reminder": 280, "start": 76, "interval": 92, "end": 76, "count": 72, "TTS": 250, "reading speed": 140}
 HINTS = {  # shown while a cell is open
     "reminder": "text to speak, or [beep] or [ping] for a sound",
     "start": "first time, mm:ss, empty = 00:00",
@@ -65,10 +67,10 @@ def hero_id(name):
 
 def hero_list():
     """Default, then heroes with their own file, then all other heroes."""
-    names = HEROES.read_text(encoding="utf-8").splitlines() if HEROES.exists() else []
+    names = HEROES.read_text(encoding="utf-8").splitlines()
     heroes = {hero_id(name): name for name in names if name.strip()}
-    files = sorted(path.stem for path in app.REMINDERS.glob("*.txt") if path.stem != "default")
-    mine = [heroes.pop(stem, stem) for stem in files]
+    own = sorted(path.stem for path in app.REMINDERS.glob("*.txt") if path.stem != "default")
+    mine = [heroes.pop(stem, stem) for stem in own]
     return ["Default"] + mine + list(heroes.values())
 
 
@@ -358,7 +360,7 @@ class Window(tk.Tk):
 
         middle = ttk.Frame(self, padding=(12, 0))
         middle.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(middle, columns=COLUMNS, displaycolumns=SHOWN, show="tree headings", selectmode="browse")
+        self.table = ttk.Treeview(middle, columns=COLUMNS + ["play"], displaycolumns=["reminder", "play"] + SHOWN[1:], show="tree headings", selectmode="browse")
         self.checked = tk.PhotoImage(file=CHECKED)
         self.unchecked = tk.PhotoImage(file=UNCHECKED)
         self.mixed = tk.PhotoImage(file=MIXED)
@@ -367,6 +369,7 @@ class Window(tk.Tk):
         for name, width in WIDTHS.items():
             self.table.heading(name, text=name, anchor="w")
             self.table.column(name, width=width, minwidth=40, stretch=False)  # free to resize
+        self.table.column("play", width=PLAY_WIDTH, minwidth=PLAY_WIDTH, stretch=False)
         bar = ttk.Scrollbar(middle, command=self.table.yview)
         wide_bar = ttk.Scrollbar(middle, orient="horizontal", command=self.table.xview)
         self.table.configure(yscrollcommand=lambda *place: self.show_bar(bar, *place),
@@ -374,7 +377,13 @@ class Window(tk.Tk):
         middle.rowconfigure(0, weight=1)
         middle.columnconfigure(0, weight=1)
         self.table.grid(row=0, column=0, sticky="nsew")
-        # a table can not show pictures at the end of a row, so they are on a canvas beside it
+        # a table can show pictures only in its first column, so Play is on a canvas over the empty column "play"
+        self.play_icons = tk.Canvas(self.table, width=PLAY_WIDTH, background=theme.PANEL, highlightthickness=0, cursor="hand2")
+        self.play_icons.bind("<Motion>", self.point_icon)
+        self.play_icons.bind("<Leave>", self.point_icon)
+        self.play_icons.bind("<Button-1>", self.click_icon)
+        self.play_icons.bind("<MouseWheel>", lambda event: self.table.yview_scroll(-1 if event.delta > 0 else 1, "units"))
+        # the other icons are on a canvas beside the table
         self.row_icons = tk.Canvas(middle, width=74, background=theme.PANEL, highlightthickness=0)
         self.row_icons.grid(row=0, column=1, sticky="ns")
         self.row_icons.bind("<Motion>", self.point_icon)
@@ -387,6 +396,7 @@ class Window(tk.Tk):
         wide_bar.grid(row=1, column=0, sticky="ew")
         theme.add_row_colors(self.table)
         self.glowing = {}  # line number -> time when the rule played
+        self.playing = None  # line number of the rule that plays because the user clicked on Play
         self.rules = {}    # line number -> rule as the app reads it, None = disabled or bad
         self.table.bind("<<TreeviewSelect>>", lambda event: self.show_selected())
         self.drop_line = tk.Frame(self.table, height=2, background=theme.GOLD)  # shows where a dragged row goes
@@ -409,6 +419,8 @@ class Window(tk.Tk):
         self.draw()
         theme.dark_title(self)
         self.deiconify()
+        if not tts_options.FILE.exists():  # first start
+            self.reload_voices()
         self.after(TICK, self.tick)
 
     def icon_button(self, parent, name, command, style="Icon.TButton"):
@@ -438,7 +450,7 @@ class Window(tk.Tk):
     def set_icon(self):
         """Icon of all windows and the taskbar. The .exe has the icon inside."""
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Dota2Reminder")  # not the Python icon in the taskbar
-        icon = sys.executable if getattr(sys, "frozen", False) else str(app.ROOT / "icon.ico")
+        icon = sys.executable if getattr(sys, "frozen", False) else str(files.PROJECT / "icon.ico")
         try:
             self.iconbitmap(default=icon)  # all windows
             self.iconbitmap(icon)  # this window directly, for the taskbar
@@ -454,6 +466,8 @@ class Window(tk.Tk):
             self.glowing.update({number: time.monotonic() for number in self.rules if self.rules[number] == rule})
         if self.voices_found is not None:
             self.show_voices()
+        if not app.state["preview"]:
+            self.show_playing(None)
         if not self.is_covered():
             self.draw()
 
@@ -520,8 +534,10 @@ class Window(tk.Tk):
             self.banner.itemconfigure(self.day_icon, image={True: self.sun, False: self.moon, None: ""}[day])
 
     def draw_icons(self):
-        """Icons beside all rows that are visible now, with the color of their row."""
+        """Icons of all rows that are visible now, with the color of their row."""
         self.row_icons.delete("all")
+        self.play_icons.delete("all")
+        place = None  # x, top and bottom of the Play column
         width = self.row_icons.winfo_width()
         for row in self.table.get_children():
             box = self.table.bbox(row)
@@ -530,26 +546,46 @@ class Window(tk.Tk):
                 for name, x in ROW_ICONS.items():
                     picture = self.red_icons[name] if self.pointed == (row, name) and name == "Delete" else self.icons[name][0]
                     self.row_icons.create_image(x, box[1] + box[3] // 2, image=picture)
+                cell = self.table.bbox(row, "play")
+                if cell:
+                    place = cell[0], place[1] if place else box[1], box[1] + box[3]
+                    y = box[1] - place[1]
+                    self.play_icons.create_rectangle(0, y, PLAY_WIDTH, y + box[3], width=0, tags=("back", f"row{row}"))
+                    picture = self.red_icons["Stop"] if int(row) == self.playing else self.icons["Play"][0]
+                    self.play_icons.create_image(PLAY_WIDTH // 2, y + box[3] // 2, image=picture)
                 self.color_icons(row)
+        if place:
+            self.play_icons.place(x=place[0], y=place[1], width=PLAY_WIDTH, height=place[2] - place[1])
+        else:
+            self.play_icons.place_forget()
         self.row_icons.create_rectangle(0, 0, width, HEADER, width=0, fill=theme.BACK)  # beside the header
         self.row_icons.create_line(0, HEADER, width, HEADER, fill=theme.LINE)
 
     def color_icons(self, row):
         tags = self.table.item(row, "tags")
         tag = next((tag for kind in ["glow", "selected", "stripe"] for tag in tags if tag.startswith(kind)), None)
-        self.row_icons.itemconfigure(f"row{row}", fill=self.table.tag_configure(tag, "background") if tag else theme.PANEL)
+        for canvas in [self.row_icons, self.play_icons]:
+            canvas.itemconfigure(f"row{row}", fill=self.table.tag_configure(tag, "background") if tag else theme.PANEL)
 
     def point_icon(self, event):
         """Mouse over an icon: show its name, and the bin in red."""
-        row = self.table.identify_row(event.y) if event.y > HEADER else ""
-        name = next((name for name, x in ROW_ICONS.items() if abs(event.x - x) < 16), "")
+        if event.widget == self.play_icons:
+            row, name = self.table.identify_row(event.y + self.play_icons.winfo_y()), "Play"
+        else:
+            row = self.table.identify_row(event.y) if event.y > HEADER else ""
+            name = next((name for name, x in ROW_ICONS.items() if abs(event.x - x) < 16), "")
         pointed = (row, name) if row and name and str(event.type) != "Leave" else ("", "")
         if pointed != self.pointed:
             self.pointed = pointed
             self.row_icons["cursor"] = "hand2" if pointed[0] else ""
             self.draw_icons()
             if not self.editor:
-                self.show_status(hint=pointed[1])
+                self.show_status(hint=self.icon_hint())
+
+    def icon_hint(self):
+        """Name of the icon under the mouse."""
+        row, name = self.pointed
+        return "Stop" if name == "Play" and int(row) == self.playing else name
 
     def click_icon(self, event):
         if not self.finish_edit():
@@ -559,13 +595,47 @@ class Window(tk.Tk):
         if row:
             self.table.selection_set(row)
             self.table.focus_set()
-            self.delete() if name == "Delete" else self.duplicate()
+            {"Play": self.play, "Duplicate": self.duplicate, "Delete": self.delete}[name]()
         return "break"
+
+    def play(self):
+        """Read the text of the selected rule now, once, also if the rule is off or not saved. If it plays already: stop it."""
+        number = self.selected()
+        stop = number == self.playing
+        self.stop_playing()
+        if stop:
+            return
+        if app.state["muted"]:
+            self.show_status("MUTED")
+            return
+        rule = self.read_rule("|".join(self.file.rows[number]))
+        if not rule:
+            self.show_status("Can not play this rule")
+            return
+        rule["count"] = 1
+        try:
+            rule["voice"] = rule["voice"] or app.read_voice(self.file.voice())
+        except ValueError:  # unknown id: voice of Windows
+            pass
+        app.start_preview(rule)
+        self.show_playing(number)
+
+    def stop_playing(self):
+        app.stop_preview()
+        self.show_playing(None)
+
+    def show_playing(self, number):
+        """Stop instead of Play on the icon of this line."""
+        if number != self.playing:
+            self.playing = number
+            self.draw_icons()
+            if self.pointed[1] == "Play" and not self.editor:
+                self.show_status(hint=self.icon_hint())
 
     def cell_at(self, event):
         """(row, column name) under the mouse. The checkbox is the column "#0"."""
         column = int(self.table.identify_column(event.x)[1:] or 0)
-        names = ["#0"] + SHOWN
+        names = ["#0", "reminder", "play"] + SHOWN[1:]
         return self.table.identify_row(event.y), names[column] if column < len(names) else ""
 
     def click(self, event):
@@ -659,6 +729,7 @@ class Window(tk.Tk):
         file_time = (app.state["hero"], app.find_file(app.state["hero"]))
         if file_time == self.file_time:
             return
+        self.stop_playing()
         path = app.REMINDERS / f"{app.state['hero']}.txt"
         try:
             self.file = ReminderFile(path, file_time[1][0])
@@ -719,6 +790,7 @@ class Window(tk.Tk):
 
     def change(self, action, *values):
         """Change the table only. The file changes with Save and apply."""
+        self.stop_playing()  # the line numbers change
         self.undo_list.append(list(self.file.lines))
         self.redo_list.clear()
         action(*values)
@@ -734,6 +806,7 @@ class Window(tk.Tk):
         if self.editor:  # Ctrl+Z in an open cell only closes it
             self.close_editor()
         elif from_list:
+            self.stop_playing()
             to_list.append(self.file.lines)
             self.file.lines = from_list.pop()
             self.file.read_rows()
@@ -854,6 +927,8 @@ class Window(tk.Tk):
     def mute(self):
         """Works at once, for all sounds and speech. Reminders missed while muted are not played later."""
         app.state["muted"] = not app.state["muted"]
+        if app.state["muted"]:
+            app.stop_speech()
         self.mute_button["text"] = "Unmute" if app.state["muted"] else "Mute"
         self.mute_button["image"] = self.icons[self.mute_button["text"]]
         self.mute_button["style"] = "Red.TButton" if app.state["muted"] else "Icon.TButton"
@@ -962,10 +1037,19 @@ class Window(tk.Tk):
             self.destroy()
 
 
+def show_error(text):
+    """Show it and stop the app."""
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showerror("Dota 2 reminders", text)
+    sys.exit(1)
+
+
 if __name__ == "__main__":
+    try:
+        files.prepare()
+    except OSError as error:
+        show_error(f"Can not make the folder {files.ROOT}\n\n{error}")
     if not app.start_server():
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror("Dota 2 reminders", "Already running, or port is used by another program.")
-        sys.exit()
+        show_error("Already running, or port is used by another program.")
     Window().mainloop()

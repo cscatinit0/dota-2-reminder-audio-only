@@ -1,6 +1,7 @@
 __pycache__/
-last_hero.txt
-volume.txt
+/TTS_options.txt
+/last_hero.txt
+/volume.txt
 .root
 build/
 *.exe

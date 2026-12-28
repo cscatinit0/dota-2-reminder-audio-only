@@ -2,6 +2,7 @@ import ctypes
 import io
 import json
 import math
+import os
 import re
 import subprocess
 import threading
@@ -9,11 +10,14 @@ import time
 import wave
 from array import array
 from functools import lru_cache
+from itertools import count as count_up
 from socketserver import StreamRequestHandler, TCPServer
 
-from tts_options import POWERSHELL, ROOT, read_options
+from files import ROOT
+from tts_options import POWERSHELL, read_options
 
-PORT = 44444
+PORT = int(os.environ.get("REMINDER_PORT", 44444))  # another port is only for tests, Dota uses the one of the .cfg
+MAX_BODY = 1 << 20  # Dota sends less than 1 KB
 REMINDERS = ROOT / "reminders"  # default.txt, oracle.txt, ...
 VOLUME = ROOT / "volume.txt"    # volume bar of the window, 0 to 100
 BEEP_VOLUME = 0.5  # 0 to 1, at volume 100
@@ -27,9 +31,10 @@ said = set()
 last_clock = 0
 last_match = "0"
 reminders = []    # lines of the loaded file
-state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False, "volume": 100}
-sync = {"clock": 0, "time": 0, "heard": 0, "runs": False, "old": False}
-# exact clock at a PC time, time of last data, False = paused, True = last data was too old
+state = {"clock": None, "day": None, "hero": "default", "voice": "", "file": None, "muted": False, "volume": 100,
+         "preview": 0}  # number of the rule that plays because the user clicked on Play, 0 = none
+sync = {"clock": 0, "time": 0, "heard": 0, "runs": False, "behind_since": None}
+# exact clock at a PC time, time of last data, False = paused, Dota sends an older clock than ours since this time
 lock = threading.RLock()     # Dota data and run_clock() never work at the same time
 new_data = threading.Event()
 fired = []  # rules that just played, the window takes them out and lets them glow
@@ -40,9 +45,6 @@ def read_volume():
         return max(0, min(100, int(VOLUME.read_text(encoding="utf-8"))))
     except (OSError, ValueError):  # no file yet
         return 100
-
-
-state["volume"] = read_volume()
 
 
 def read_time(text):
@@ -166,16 +168,42 @@ def run_reminders(clock):
     return due_now
 
 
-def play_all(text, due_now):
+def play_all(text, due_now, preview=0):
     """Speak the text, then play reminders of the same time one after another, top row first."""
     if text:
-        speak(text)
+        speak(text, voice_name=state["voice"])
     for reminder in due_now:
         if reminder["sound"]:
-            play(SOUNDS[reminder["sound"]], reminder["count"])
+            play(SOUNDS[reminder["sound"]], reminder["count"], preview)
         else:
             for i in range(reminder["count"]):
-                speak(reminder["text"], reminder["speed"], reminder["voice"])
+                speak(reminder["text"], reminder["speed"], reminder["voice"] or ("" if preview else state["voice"]), preview)
+
+
+previews = count_up(1)
+
+
+def is_stopped(preview):
+    """True if this must be silent now: muted, or a preview that the user stopped. Reminders of the match have the number 0."""
+    return state["muted"] or preview != 0 and preview != state["preview"]
+
+
+def start_preview(reminder):
+    """Play one rule because the user wants to hear it. Another preview stops."""
+    stop_preview()
+    state["preview"] = preview = next(previews)
+
+    def run():
+        play_all("", [reminder], preview)
+        if state["preview"] == preview:
+            state["preview"] = 0  # ready, the window shows it
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def stop_preview():
+    state["preview"] = 0
+    stop_speech()
 
 
 def make_sound(tone, seconds, count):
@@ -206,12 +234,12 @@ def with_volume(sound, volume):
 sound_lock = threading.Lock()  # one sound at a time
 
 
-def play(sound, count=1):
+def play(sound, count=1, preview=0):
     import winsound
     with sound_lock:
         try:
             for i in range(count):
-                if state["muted"]:
+                if is_stopped(preview):
                     return
                 if i:
                     time.sleep(0.2)
@@ -222,11 +250,12 @@ def play(sound, count=1):
 
 voice = None  # PowerShell that speaks
 voice_lock = threading.Lock()
+speaking = None  # number of the preview that speaks now, 0 = reminder of the match
+speaking_lock = threading.Lock()
 
 
-def speak(text, speed=1, voice_name=""):
-    """One PowerShell stays open and reads lines aloud. Starting it every time is slow. Returns when the text was spoken."""
-    global voice
+def start_voice():
+    """PowerShell that reads lines aloud."""
     command = (
         "Add-Type -AssemblyName System.Speech; "
         "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
@@ -238,23 +267,47 @@ def speak(text, speed=1, voice_name=""):
         "catch { Write-Host 'Voice not found:' $name; $voice.SelectVoice($default) }; "
         "$voice.Rate = $rate; $voice.Volume = $volume; $voice.Speak($text); [Console]::WriteLine('done') }"
     )
+    return subprocess.Popen(
+        [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace",
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
+def speak(text, speed=1, voice_name="", preview=0):
+    """One PowerShell stays open and reads lines aloud. Starting it every time is slow. Returns when the text was spoken."""
+    global voice, speaking
     # Windows speed is -10 to 10, 10 = 3 times faster
     rate = max(-10, min(10, round(10 * math.log(speed, 3))))
     with voice_lock:
-        if state["muted"]:
-            return
-        print(text, flush=True)
-        if voice is None or voice.poll() is not None:
-            voice = subprocess.Popen(
-                [POWERSHELL, "-NoProfile", "-Command", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-        voice.stdin.write(f"{voice_name or state['voice']}|{rate}|{state['volume']}|{text}\n")
-        voice.stdin.flush()
-        for answer in voice.stdout:  # ends if PowerShell died, the next text starts it again
-            if answer.strip() == "done":
-                break
-            print(answer.strip(), flush=True)
+        with speaking_lock:
+            speaking = preview
+        try:
+            if voice is None or voice.poll() is not None:
+                voice = start_voice()
+            if is_stopped(preview):  # after "speaking" and "voice" are set, so stop_speech() never misses a text
+                return
+            print(text, flush=True)
+            voice.stdin.write(f"{voice_name}|{rate}|{state['volume']}|{text}\n")
+            voice.stdin.flush()
+            for answer in voice.stdout:
+                if answer.strip() == "done":
+                    return
+                print(answer.strip(), flush=True)
+            # it was stopped: start a new one now, so the next text is not late. It died: the next text starts it
+            voice = start_voice() if is_stopped(preview) else None
+        except OSError:  # the same, while it got the text
+            voice = None
+        finally:
+            with speaking_lock:
+                speaking = None
+
+
+def stop_speech():
+    """After muting or stopping a preview: stop the text that is being spoken. PowerShell can not stop it, so close it."""
+    with speaking_lock:
+        if speaking is not None and is_stopped(speaking) and voice:
+            voice.kill()
+            voice.wait()  # so the next text does not use it
 
 
 def reload_voices():
@@ -272,12 +325,19 @@ def exact_clock():
     return sync["clock"] + (time.monotonic() - sync["time"] if sync["runs"] else 0)
 
 
-def set_clock(clock, paused):
-    """Correct our own clock with the one of Dota. 100 from Dota means 100.0 to 100.99, and it comes a bit late."""
+def limits(clock):
+    """Dota cuts off the decimals: 100 is 100.0 to 100.99, but in the countdown -49 is -49.99 to -49.0, and 0 is -0.99 to 0.99."""
+    return clock if clock > 0 else clock - 1, clock if clock < 0 else clock + 1
+
+
+def set_clock(clock, stopped):
+    """Correct our own clock with the one of Dota. Every message only says between which times the clock is, and the first
+    one after a new second makes it exact. It comes a bit late, so our clock can be 0.1 seconds ahead of it."""
+    low, high = limits(clock)
     exact = exact_clock()
-    if paused or state["clock"] is None or not clock <= exact < clock + 1.3:
-        exact = clock
-    sync.update(clock=exact, time=time.monotonic(), runs=not paused)
+    if state["clock"] is None or exact < low or exact > high + 1:
+        exact = low
+    sync.update(clock=min(exact, high + 0.1), time=time.monotonic(), runs=not stopped)
 
 
 def next_second():
@@ -329,12 +389,16 @@ def read_data(data):
 
     clock = game.get("clock_time", 0)
     match = str(game.get("matchid") or "0")
-    # after 11 seconds of silence Dota first sends an old clock: ignore it. If the next one is behind too, it is right
-    sync["heard"] = time.monotonic()
-    behind = state["clock"] is not None and match == last_match and not game.get("paused") and clock < exact_clock() - 1.3
-    sync["old"] = behind and not sync["old"]
-    if sync["old"]:
-        return
+    # after 11 seconds of silence Dota first sends an old clock: ignore it. If it is still behind after 1 second, it is right
+    sync["heard"] = now = time.monotonic()
+    behind = state["clock"] is not None and match == last_match and not game.get("paused") and limits(clock)[1] + 0.3 < exact_clock()
+    if not behind:
+        sync["behind_since"] = None
+    else:
+        if sync["behind_since"] is None:
+            sync["behind_since"] = now
+        if now - sync["behind_since"] < 1:
+            return
     stopped = game.get("paused") or clock == last_clock and (behind or not sync["runs"])  # Dota repeats the same clock: it does not run
     if match != last_match:  # same id after disconnect: keep everything
         said.clear()
@@ -368,6 +432,8 @@ class Handler(StreamRequestHandler):
             name, _, value = line.partition(b":")
             if name.lower() == b"content-length":
                 size = int(value)
+        if size > MAX_BODY:
+            return
         body = self.rfile.read(size)
         self.wfile.write(b"HTTP/1.0 200 OK\r\n\r\n")
         if body:
@@ -382,6 +448,7 @@ def start_server():
         server = TCPServer(("127.0.0.1", PORT), Handler)
     except OSError:  # it runs already
         return False
+    state["volume"] = read_volume()
     print("Sound test: you should hear 1 beep", flush=True)
     threading.Thread(target=play, args=(BEEP_SOUND,), daemon=True).start()
     print("Waiting for match...", flush=True)

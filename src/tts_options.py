@@ -1,14 +1,10 @@
 """Run tts_options.bat. Fills TTS_options.txt with voices of this computer. Safe to run again: old ids stay."""
 import os
 import subprocess
-import sys
 from functools import lru_cache
-from pathlib import Path
 
-if getattr(sys, "frozen", False):  # running as .exe: files are next to it
-    ROOT = Path(sys.executable).parent
-else:
-    ROOT = Path(__file__).parent.parent  # project folder, one above src
+from files import ROOT, prepare
+
 FILE = ROOT / "TTS_options.txt"
 # shutil.which() can do this too, but it loads slowly
 PATHS = [os.path.join(folder, "pwsh.exe") for folder in os.environ.get("PATH", "").split(os.pathsep) if folder]
@@ -67,4 +63,5 @@ def main():
 
 
 if __name__ == "__main__":
+    prepare()
     main()
